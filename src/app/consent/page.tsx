@@ -21,11 +21,13 @@ export default function ConsentPage() {
   const [agreed, setAgreed] = useState(false);
   const [cameraState, setCameraState] = useState<"idle" | "ready" | "denied">("idle");
   const [micState, setMicState] = useState<"idle" | "ready" | "denied">("idle");
+  const [screenState, setScreenState] = useState<"idle" | "ready" | "denied">("idle");
   const [fullscreenState, setFullscreenState] = useState<"idle" | "ready">("idle");
   const [faceState, setFaceState] = useState<FaceSetupState>("idle");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
 
   const stopPreview = () => {
     if (streamRef.current) {
@@ -35,6 +37,13 @@ export default function ConsentPage() {
     if (micStreamRef.current) {
       micStreamRef.current.getTracks().forEach((t) => t.stop());
       micStreamRef.current = null;
+    }
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+      screenStreamRef.current = null;
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null;
@@ -148,6 +157,30 @@ export default function ConsentPage() {
     }
   };
 
+  const handleShareScreen = async () => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getDisplayMedia !== "function"
+    ) {
+      setScreenState("denied");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      screenStreamRef.current = stream;
+      stream.getVideoTracks().forEach((track) => {
+        track.onended = () => {
+          setScreenState("idle");
+        };
+      });
+      setScreenState("ready");
+    } catch {
+      setScreenState("denied");
+    }
+  };
+
   const handleEnterFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
@@ -166,6 +199,9 @@ export default function ConsentPage() {
     stopPreview();
     sessionStorage.setItem("assessment_consent", "true");
     sessionStorage.setItem("assessment_mic_granted", "true");
+    if (screenState === "ready") {
+      sessionStorage.setItem("assessment_screen_shared", "true");
+    }
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
@@ -298,11 +334,33 @@ export default function ConsentPage() {
             </div>
           </div>
 
+          {/* Screen Share Check */}
+          <div className="card-subtle">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+              <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
+                <strong>3. Screen Sharing:</strong>{" "}
+                {screenState === "idle" && "Share your screen before starting"}
+                {screenState === "ready" && "Screen shared"}
+                {screenState === "denied" && "Cancelled or denied — click Share Screen to retry"}
+              </span>
+              {screenState !== "ready" && (
+                <button
+                  type="button"
+                  onClick={() => void handleShareScreen()}
+                  className="btn btn-secondary"
+                  style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+                >
+                  Share Screen
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Fullscreen Check */}
           <div className="card-subtle">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
               <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
-                <strong>3. Fullscreen Mode:</strong>{" "}
+                <strong>4. Fullscreen Mode:</strong>{" "}
                 {fullscreenState === "ready" ? "Fullscreen active" : "Will enter fullscreen on start"}
               </span>
               {fullscreenState !== "ready" && (

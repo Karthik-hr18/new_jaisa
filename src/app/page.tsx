@@ -170,7 +170,7 @@ export default function HomePage() {
               {[
                 { label: "Duration", value: "15 Minutes (server-timed)" },
                 { label: "Format", value: "1 Algorithmic Problem (Two Sum)" },
-                { label: "Requirements", value: "Webcam, Microphone & Fullscreen" },
+                { label: "Requirements", value: "Webcam, Mic, Screen & Fullscreen" },
                 { label: "Auto-Submit", value: "Triggers cleanly at 00:00" },
               ].map((item) => (
                 <div
