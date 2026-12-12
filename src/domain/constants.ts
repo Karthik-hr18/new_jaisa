@@ -14,6 +14,7 @@ export const ALLOWED_EVENT_TYPES = [
   "integrity_focus",
   "clipboard_paste",
   "snapshot",
+  "camera_revoked",
 ] as const;
 
 export type EventType = (typeof ALLOWED_EVENT_TYPES)[number];

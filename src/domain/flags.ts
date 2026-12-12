@@ -75,3 +75,14 @@ export function computeFaceAlerts(events: EventLike[]): FaceAlertSummary {
     faceMismatchCount,
   };
 }
+
+/**
+ * Counts camera revocation/loss events recorded during a session.
+ */
+export function countCameraRevoked(events: EventLike[]): number {
+  let count = 0;
+  for (const event of events) {
+    if (event.type === "camera_revoked") count += 1;
+  }
+  return count;
+}

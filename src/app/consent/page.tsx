@@ -89,7 +89,7 @@ export default function ConsentPage() {
   };
 
   const handleContinue = () => {
-    if (!agreed) return;
+    if (!agreed || cameraState !== "ready") return;
     stopPreview();
     sessionStorage.setItem("assessment_consent", "true");
     router.push("/assessment");
@@ -129,9 +129,9 @@ export default function ConsentPage() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
             <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
               <strong>Webcam Check:</strong>{" "}
-              {cameraState === "idle" && "Not checked yet"}
+              {cameraState === "idle" && "Required before starting"}
               {cameraState === "ready" && "Camera ready"}
-              {cameraState === "denied" && "Unavailable — placeholder snapshots will be used"}
+              {cameraState === "denied" && "Permission denied — allow camera access in browser settings and retry"}
             </span>
             {cameraState !== "ready" ? (
               <button
@@ -214,7 +214,7 @@ export default function ConsentPage() {
 
         <button
           type="button"
-          disabled={!agreed}
+          disabled={!agreed || cameraState !== "ready"}
           onClick={handleContinue}
           className="btn btn-primary"
           style={{ width: "100%" }}

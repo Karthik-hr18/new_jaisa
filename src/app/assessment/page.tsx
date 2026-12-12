@@ -177,9 +177,58 @@ export default function AssessmentPage() {
   };
 
   const isNight = editorTheme === "night";
+  const cameraBlocked = cameraStatus === "revoked" || cameraStatus === "denied";
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Fullscreen may be blocked by browser policy
+    }
+  };
 
   return (
     <main className="page-shell" style={{ maxWidth: 900 }}>
+      {cameraBlocked && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Camera access required"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            backgroundColor: "rgba(15, 23, 42, 0.78)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          }}
+        >
+          <div className="card" style={{ maxWidth: 440, textAlign: "center" }}>
+            <h2 style={{ margin: "0 0 0.5rem", color: "var(--danger)" }}>
+              Camera Access Lost
+            </h2>
+            <p style={{ margin: "0 0 1.25rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+              Camera access is required during this assessment. The server timer is still
+              running. Please re-enable your camera in browser settings and click below to
+              continue.
+            </p>
+            <button
+              type="button"
+              onClick={() => void clientRef.current?.retryCamera()}
+              className="btn btn-primary"
+              style={{ width: "100%" }}
+            >
+              Re-enable Camera
+            </button>
+          </div>
+        </div>
+      )}
       <div className="card">
         <header
           style={{
@@ -206,23 +255,25 @@ export default function AssessmentPage() {
                 backgroundColor:
                   cameraStatus === "live"
                     ? "#dcfce7"
-                    : cameraStatus === "placeholder"
-                      ? "#f1f5f9"
+                    : cameraBlocked
+                      ? "#fee2e2"
                       : "#fef3c7",
                 color:
                   cameraStatus === "live"
                     ? "#166534"
-                    : cameraStatus === "placeholder"
-                      ? "#475569"
+                    : cameraBlocked
+                      ? "#991b1b"
                       : "#92400e",
               }}
             >
               Camera:{" "}
               {cameraStatus === "live"
                 ? "Live"
-                : cameraStatus === "placeholder"
-                  ? "Placeholder"
-                  : "Checking..."}
+                : cameraStatus === "revoked"
+                  ? "Lost"
+                  : cameraStatus === "denied"
+                    ? "Denied"
+                    : "Checking..."}
             </span>
             <div
               data-testid="countdown-timer"
@@ -281,30 +332,49 @@ export default function AssessmentPage() {
             >
               solution.js
             </span>
-            <button
-              type="button"
-              onClick={toggleEditorTheme}
-              aria-label="Toggle editor theme"
-              style={{
-                padding: "0.3rem 0.65rem",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                borderRadius: 6,
-                cursor: "pointer",
-                border: isNight ? "1px solid #475569" : "1px solid #cbd5e1",
-                backgroundColor: isNight ? "#0f172a" : "#ffffff",
-                color: isNight ? "#e2e8f0" : "#0f172a",
-              }}
-            >
-              {isNight ? "Day Mode" : "Night Mode"}
-            </button>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                aria-label="Toggle fullscreen"
+                style={{
+                  padding: "0.3rem 0.65rem",
+                  fontSize: "0.78rem",
+                  fontWeight: 600,
+                  borderRadius: 6,
+                  cursor: "pointer",
+                  border: isNight ? "1px solid #475569" : "1px solid #cbd5e1",
+                  backgroundColor: isNight ? "#0f172a" : "#ffffff",
+                  color: isNight ? "#e2e8f0" : "#0f172a",
+                }}
+              >
+                Fullscreen
+              </button>
+              <button
+                type="button"
+                onClick={toggleEditorTheme}
+                aria-label="Toggle editor theme"
+                style={{
+                  padding: "0.3rem 0.65rem",
+                  fontSize: "0.78rem",
+                  fontWeight: 600,
+                  borderRadius: 6,
+                  cursor: "pointer",
+                  border: isNight ? "1px solid #475569" : "1px solid #cbd5e1",
+                  backgroundColor: isNight ? "#0f172a" : "#ffffff",
+                  color: isNight ? "#e2e8f0" : "#0f172a",
+                }}
+              >
+                {isNight ? "Day Mode" : "Night Mode"}
+              </button>
+            </div>
           </div>
           <textarea
             aria-label="Code editor"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onPaste={handlePaste}
-            disabled={!sessionReady || expired || submitting}
+            disabled={!sessionReady || expired || submitting || cameraBlocked}
             placeholder="// Write your solution here..."
             rows={16}
             style={{

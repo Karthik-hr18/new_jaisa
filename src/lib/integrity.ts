@@ -6,12 +6,12 @@ import {
 } from "./faceVerify";
 
 export interface QueuedEvent {
-  type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot";
+  type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot" | "camera_revoked";
   clientTime: string;
   data: Record<string, unknown>;
 }
 
-export type CameraStatus = "initializing" | "live" | "placeholder";
+export type CameraStatus = "initializing" | "live" | "revoked" | "denied";
 
 const QUEUE_STORAGE_KEY = "assessment_telemetry_queue";
 const SNAPSHOT_WIDTH = 320;
@@ -96,6 +96,7 @@ export function capturePlaceholderSnapshot(): string | null {
 
 export interface IntegrityClient {
   recordPaste: (text: string) => void;
+  retryCamera: () => Promise<boolean>;
   flush: (useKeepalive?: boolean) => Promise<void>;
   stop: () => void;
   clearQueue: () => void;
@@ -111,108 +112,14 @@ export function createIntegrityClient(
 ): IntegrityClient {
   let queue: QueuedEvent[] = loadQueue();
   let lastFocusState: "integrity_blur" | "integrity_focus" | null = null;
+  let cameraLostReported = false;
   let flushing = false;
   let stopped = false;
 
   let mediaStream: MediaStream | null = null;
   let videoEl: HTMLVideoElement | null = null;
   let prevLuma: Uint8Array | null = null;
-
-  options.onCameraStatus?.("initializing");
-
-  if (
-    typeof navigator !== "undefined" &&
-    navigator.mediaDevices &&
-    typeof navigator.mediaDevices.getUserMedia === "function"
-  ) {
-    navigator.mediaDevices
-      .getUserMedia({ video: { width: SNAPSHOT_WIDTH, height: SNAPSHOT_HEIGHT } })
-      .then((stream) => {
-        if (stopped) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        mediaStream = stream;
-        const video = document.createElement("video");
-        video.srcObject = stream;
-        video.muted = true;
-        video.playsInline = true;
-        void video.play().catch(() => {});
-        videoEl = video;
-        options.onCameraStatus?.("live");
-      })
-      .catch(() => {
-        if (!stopped) {
-          options.onCameraStatus?.("placeholder");
-        }
-      });
-  } else {
-    options.onCameraStatus?.("placeholder");
-  }
-
-  const captureSnapshot = async (): Promise<QueuedEvent | null> => {
-    if (typeof document === "undefined") return null;
-
-    if (videoEl && videoEl.readyState >= 2) {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = SNAPSHOT_WIDTH;
-        canvas.height = SNAPSHOT_HEIGHT;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(videoEl, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
-          const { isDarkFrame, motionScore, luma } = computeFrameMetrics(ctx, prevLuma);
-          prevLuma = luma;
-
-          // Run face detection & optional same-person comparison before overlaying text
-          let faceFields: Record<string, unknown> = {};
-          const detection = await detectFacesFromSource(canvas);
-          if (detection) {
-            faceFields = { faceCount: detection.faceCount };
-            const refDescriptor = loadStoredReferenceDescriptor();
-            if (detection.faceCount === 1 && detection.descriptor && refDescriptor) {
-              const comparison = compareFaceDescriptor(refDescriptor, detection.descriptor);
-              faceFields.faceMatch = comparison.faceMatch;
-              faceFields.faceDistance = comparison.faceDistance;
-            }
-          }
-
-          // Overlay subtle timestamp for audit traceability
-          ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-          ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "11px monospace";
-          ctx.fillText(new Date().toISOString(), 8, SNAPSHOT_HEIGHT - 8);
-
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
-          return {
-            type: "snapshot",
-            clientTime: new Date().toISOString(),
-            data: {
-              dataUrl,
-              source: "webcam",
-              isDarkFrame,
-              ...(motionScore !== null ? { motionScore } : {}),
-              ...faceFields,
-            },
-          };
-        }
-      } catch {
-        // Fall through to placeholder snapshot
-      }
-    }
-
-    const fallbackUrl = capturePlaceholderSnapshot();
-    if (!fallbackUrl) return null;
-    return {
-      type: "snapshot",
-      clientTime: new Date().toISOString(),
-      data: {
-        dataUrl: fallbackUrl,
-        source: "placeholder",
-      },
-    };
-  };
+  let permissionStatus: PermissionStatus | null = null;
 
   const enqueue = (event: QueuedEvent) => {
     if (stopped) return;
@@ -253,6 +160,163 @@ export function createIntegrityClient(
     } finally {
       flushing = false;
     }
+  };
+
+  const releaseStream = () => {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => {
+        t.onended = null;
+        t.onmute = null;
+        t.stop();
+      });
+      mediaStream = null;
+    }
+    if (videoEl) {
+      videoEl.srcObject = null;
+      videoEl = null;
+    }
+  };
+
+  const handleCameraLost = (status: "revoked" | "denied", reason: string) => {
+    if (stopped) return;
+    releaseStream();
+    options.onCameraStatus?.(status);
+    if (!cameraLostReported) {
+      cameraLostReported = true;
+      enqueue({
+        type: "camera_revoked",
+        clientTime: new Date().toISOString(),
+        data: { reason },
+      });
+      void flush(false);
+    }
+  };
+
+  const attachTrackGuards = (stream: MediaStream) => {
+    stream.getVideoTracks().forEach((track) => {
+      track.onended = () => handleCameraLost("revoked", "track_ended");
+      track.onmute = () => handleCameraLost("revoked", "track_muted");
+    });
+  };
+
+  const startCamera = async (): Promise<boolean> => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      handleCameraLost("denied", "media_devices_unavailable");
+      return false;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: SNAPSHOT_WIDTH, height: SNAPSHOT_HEIGHT },
+      });
+      if (stopped) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+      releaseStream();
+      mediaStream = stream;
+      attachTrackGuards(stream);
+
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      video.muted = true;
+      video.playsInline = true;
+      void video.play().catch(() => {});
+      videoEl = video;
+
+      cameraLostReported = false;
+      options.onCameraStatus?.("live");
+      return true;
+    } catch {
+      handleCameraLost("denied", "permission_denied");
+      return false;
+    }
+  };
+
+  options.onCameraStatus?.("initializing");
+  void startCamera();
+
+  if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+    navigator.permissions
+      .query({ name: "camera" as PermissionName })
+      .then((status) => {
+        if (stopped) return;
+        permissionStatus = status;
+        status.onchange = () => {
+          if (status.state !== "granted") {
+            handleCameraLost("revoked", "permission_revoked");
+          }
+        };
+      })
+      .catch(() => {
+        // Permissions API may not support camera query on all browsers
+      });
+  }
+
+  const captureSnapshot = async (): Promise<QueuedEvent | null> => {
+    if (typeof document === "undefined") return null;
+
+    if (videoEl && videoEl.readyState >= 2) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = SNAPSHOT_WIDTH;
+        canvas.height = SNAPSHOT_HEIGHT;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(videoEl, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+          const { isDarkFrame, motionScore, luma } = computeFrameMetrics(ctx, prevLuma);
+          prevLuma = luma;
+
+          let faceFields: Record<string, unknown> = {};
+          const detection = await detectFacesFromSource(canvas);
+          if (detection) {
+            faceFields = { faceCount: detection.faceCount };
+            const refDescriptor = loadStoredReferenceDescriptor();
+            if (detection.faceCount === 1 && detection.descriptor && refDescriptor) {
+              const comparison = compareFaceDescriptor(refDescriptor, detection.descriptor);
+              faceFields.faceMatch = comparison.faceMatch;
+              faceFields.faceDistance = comparison.faceDistance;
+            }
+          }
+
+          ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+          ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "11px monospace";
+          ctx.fillText(new Date().toISOString(), 8, SNAPSHOT_HEIGHT - 8);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
+          return {
+            type: "snapshot",
+            clientTime: new Date().toISOString(),
+            data: {
+              dataUrl,
+              source: "webcam",
+              isDarkFrame,
+              ...(motionScore !== null ? { motionScore } : {}),
+              ...faceFields,
+            },
+          };
+        }
+      } catch {
+        // Fall through to placeholder snapshot
+      }
+    }
+
+    const fallbackUrl = capturePlaceholderSnapshot();
+    if (!fallbackUrl) return null;
+    return {
+      type: "snapshot",
+      clientTime: new Date().toISOString(),
+      data: {
+        dataUrl: fallbackUrl,
+        source: "placeholder",
+      },
+    };
   };
 
   const onVisibilityChange = () => {
@@ -307,6 +371,7 @@ export function createIntegrityClient(
         data: { charCount: text.length },
       });
     },
+    retryCamera: startCamera,
     flush,
     clearQueue() {
       queue = [];
@@ -320,14 +385,11 @@ export function createIntegrityClient(
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
       window.removeEventListener("pagehide", onPageHide);
-      if (mediaStream) {
-        mediaStream.getTracks().forEach((t) => t.stop());
-        mediaStream = null;
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+        permissionStatus = null;
       }
-      if (videoEl) {
-        videoEl.srcObject = null;
-        videoEl = null;
-      }
+      releaseStream();
     },
   };
 }

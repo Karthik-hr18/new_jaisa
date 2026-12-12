@@ -14,6 +14,8 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
 
   // 2. Consent page
   await expect(page).toHaveURL(/\/consent/);
+  await page.getByRole("button", { name: "Enable Camera" }).click();
+  await expect(page.getByText("Camera ready")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Start Assessment" }).click();
 

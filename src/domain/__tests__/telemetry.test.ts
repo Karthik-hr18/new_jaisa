@@ -23,6 +23,13 @@ describe("telemetry", () => {
         data: { dataUrl: "data:image/jpeg;base64,/9j/4AAQ" },
       }).valid
     ).toBe(true);
+    expect(
+      validateEvent({
+        type: "camera_revoked",
+        clientTime: nowIso,
+        data: { reason: "track_ended" },
+      }).valid
+    ).toBe(true);
   });
 
   it("rejects invalid event types, bad timestamps, and oversized snapshots", () => {

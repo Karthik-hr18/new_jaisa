@@ -6,7 +6,7 @@ import Link from "next/link";
 import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 import { StatusBadge } from "@/components/StatusBadge";
-import { computeFaceAlerts } from "@/domain/flags";
+import { computeFaceAlerts, countCameraRevoked } from "@/domain/flags";
 
 interface SessionDetail {
   session: {
@@ -40,6 +40,7 @@ const EVENT_BADGE_COLORS: Record<string, { bg: string; color: string }> = {
   integrity_focus: { bg: "#e0f2fe", color: "#075985" },
   clipboard_paste: { bg: "#fce7f3", color: "#9d174d" },
   snapshot: { bg: "#ede9fe", color: "#5b21b6" },
+  camera_revoked: { bg: "#fee2e2", color: "#991b1b" },
 };
 
 export default function ReviewerSessionDetailPage({
@@ -112,10 +113,12 @@ export default function ReviewerSessionDetailPage({
 
   const { session, events, flags, telemetryWarnings } = detail;
   const faceAlerts = computeFaceAlerts(events);
+  const cameraRevokedCount = countCameraRevoked(events);
   const hasFaceAlerts =
     faceAlerts.noFaceCount > 0 ||
     faceAlerts.multipleFaceCount > 0 ||
-    faceAlerts.faceMismatchCount > 0;
+    faceAlerts.faceMismatchCount > 0 ||
+    cameraRevokedCount > 0;
 
   return (
     <main className="page-shell">
@@ -197,12 +200,13 @@ export default function ReviewerSessionDetailPage({
         <section
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
             gap: "0.75rem",
             marginBottom: "1.5rem",
           }}
         >
           {[
+            { label: "Camera Lost", value: cameraRevokedCount },
             { label: "No Face Frames", value: faceAlerts.noFaceCount },
             { label: "Multiple Faces", value: faceAlerts.multipleFaceCount },
             { label: "Face Mismatches", value: faceAlerts.faceMismatchCount },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeFaceAlerts, computeFlags } from "../flags";
+import { computeFaceAlerts, computeFlags, countCameraRevoked } from "../flags";
 
 describe("flags", () => {
   it("returns zero counts for empty events", () => {
@@ -53,5 +53,14 @@ describe("flags", () => {
       multipleFaceCount: 1,
       faceMismatchCount: 1,
     });
+  });
+
+  it("counts camera_revoked events", () => {
+    const events = [
+      { type: "camera_revoked", data: { reason: "track_ended" } },
+      { type: "integrity_blur", data: {} },
+      { type: "camera_revoked", data: { reason: "permission_denied" } },
+    ];
+    expect(countCameraRevoked(events)).toBe(2);
   });
 });
