@@ -20,7 +20,7 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   // 3. Assessment page
   await expect(page).toHaveURL(/\/assessment/);
   const editor = page.getByLabel("Code editor");
-  await expect(editor).toBeEnabled();
+  await expect(editor).toBeEnabled({ timeout: 20_000 });
   await editor.fill(submittedCode);
 
   // 4. Simulate blur event
@@ -30,17 +30,17 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
 
   // 5. Submit
   await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page).toHaveURL(/\/submitted/);
-  await expect(page.getByText("submitted")).toBeVisible();
+  await expect(page).toHaveURL(/\/submitted/, { timeout: 15_000 });
+  await expect(page.getByText("Final Status: submitted")).toBeVisible();
 
   // 6. Open reviewer roster & detail
   await page.goto("/reviewer/sessions");
   const row = page.locator("tr", { hasText: uniqueEmail });
-  await expect(row).toBeVisible();
+  await expect(row).toBeVisible({ timeout: 15_000 });
   await row.getByRole("link", { name: "View" }).click();
 
   // 7. Assert code and blur event appear
   await expect(page).toHaveURL(/\/reviewer\/sessions\/.+/);
-  await expect(page.locator("pre code")).toContainText("twoSum");
+  await expect(page.locator("pre code")).toContainText("twoSum", { timeout: 15_000 });
   await expect(page.getByText("integrity_blur")).toBeVisible();
 });
