@@ -5,6 +5,7 @@ import {
   loadStoredReferenceDescriptor,
 } from "./faceVerify";
 import { detectProhibitedObjects, loadObjectModel } from "./objectDetect";
+import { getActiveScreenStream, stopActiveScreenStream } from "./screenShare";
 
 export interface QueuedEvent {
   type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot" | "camera_revoked";
@@ -119,8 +120,21 @@ export function createIntegrityClient(
 
   let mediaStream: MediaStream | null = null;
   let videoEl: HTMLVideoElement | null = null;
+  let screenVideoEl: HTMLVideoElement | null = null;
   let prevLuma: Uint8Array | null = null;
   let permissionStatus: PermissionStatus | null = null;
+
+  const initScreenVideo = () => {
+    const stream = getActiveScreenStream();
+    if (!stream || typeof document === "undefined") return;
+    const video = document.createElement("video");
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    void video.play().catch(() => {});
+    screenVideoEl = video;
+  };
+  initScreenVideo();
 
   const enqueue = (event: QueuedEvent) => {
     if (stopped) return;
@@ -361,10 +375,43 @@ export function createIntegrityClient(
     void flush(false);
   }, FLUSH_INTERVAL_MS);
 
+  const captureScreenSnapshot = (): QueuedEvent | null => {
+    if (!screenVideoEl || screenVideoEl.readyState < 2 || typeof document === "undefined") {
+      return null;
+    }
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = SNAPSHOT_WIDTH;
+      canvas.height = SNAPSHOT_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+
+      ctx.drawImage(screenVideoEl, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "11px monospace";
+      ctx.fillText(`SCREEN ${new Date().toISOString()}`, 8, SNAPSHOT_HEIGHT - 8);
+
+      return {
+        type: "snapshot",
+        clientTime: new Date().toISOString(),
+        data: {
+          dataUrl: canvas.toDataURL("image/jpeg", 0.45),
+          source: "screen",
+        },
+      };
+    } catch {
+      return null;
+    }
+  };
+
   const snapshotTimer = window.setInterval(() => {
     void captureSnapshot().then((snap) => {
       if (snap) enqueue(snap);
     });
+    const screenSnap = captureScreenSnapshot();
+    if (screenSnap) enqueue(screenSnap);
   }, SNAPSHOT_INTERVAL_MS);
 
   return {
@@ -394,6 +441,11 @@ export function createIntegrityClient(
         permissionStatus.onchange = null;
         permissionStatus = null;
       }
+      if (screenVideoEl) {
+        screenVideoEl.srcObject = null;
+        screenVideoEl = null;
+      }
+      stopActiveScreenStream();
       releaseStream();
     },
   };

@@ -7,6 +7,7 @@ import {
   saveStoredReferenceDescriptor,
   saveStoredReferencePhoto,
 } from "@/lib/faceVerify";
+import { setActiveScreenStream, stopActiveScreenStream } from "@/lib/screenShare";
 
 type FaceSetupState =
   | "idle"
@@ -28,6 +29,7 @@ export default function ConsentPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const handoffScreenRef = useRef(false);
 
   const stopPreview = () => {
     if (streamRef.current) {
@@ -38,11 +40,8 @@ export default function ConsentPage() {
       micStreamRef.current.getTracks().forEach((t) => t.stop());
       micStreamRef.current = null;
     }
-    if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach((t) => {
-        t.onended = null;
-        t.stop();
-      });
+    if (!handoffScreenRef.current) {
+      stopActiveScreenStream();
       screenStreamRef.current = null;
     }
     if (videoRef.current) {
@@ -170,8 +169,10 @@ export default function ConsentPage() {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
       screenStreamRef.current = stream;
+      setActiveScreenStream(stream);
       stream.getVideoTracks().forEach((track) => {
         track.onended = () => {
+          setActiveScreenStream(null);
           setScreenState("idle");
         };
       });
@@ -196,6 +197,7 @@ export default function ConsentPage() {
 
   const handleContinue = async () => {
     if (!canStart) return;
+    handoffScreenRef.current = screenState === "ready";
     stopPreview();
     sessionStorage.setItem("assessment_consent", "true");
     sessionStorage.setItem("assessment_mic_granted", "true");
