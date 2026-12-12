@@ -137,20 +137,7 @@ export default function AssessmentPage() {
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState("");
-
-  const noticeTimerRef = useRef<number | null>(null);
-  const showNotice = useCallback((msg: string) => {
-    setNotice(msg);
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => {
-      setNotice(null);
-      noticeTimerRef.current = null;
-    }, 4000);
-  }, []);
 
   const codeRef = useRef(code);
   codeRef.current = code;
@@ -354,7 +341,6 @@ export default function AssessmentPage() {
       tokenRef.current = token;
       const integrity = createIntegrityClient(token, {
         onCameraStatus: setCameraStatus,
-        onNotice: showNotice,
       });
       clientRef.current = integrity;
       setSessionReady(true);
@@ -378,10 +364,9 @@ export default function AssessmentPage() {
     return () => {
       cancelled = true;
       if (countdownId !== undefined) window.clearInterval(countdownId);
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
       clientRef.current?.stop();
     };
-  }, [performSubmit, router, showNotice]);
+  }, [performSubmit, router]);
 
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = e.clipboardData?.getData("text") ?? "";
@@ -432,30 +417,6 @@ export default function AssessmentPage() {
         color: "#111827",
       }}
     >
-      {/* Non-blocking Proctoring Status Toast */}
-      {notice && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            position: "fixed",
-            top: 16,
-            right: 16,
-            zIndex: 60,
-            backgroundColor: "#fffbeb",
-            border: "1px solid #f59e0b",
-            color: "#92400e",
-            padding: "0.6rem 1rem",
-            borderRadius: 8,
-            fontSize: "0.84rem",
-            fontWeight: 600,
-            boxShadow: "0 8px 20px -6px rgba(15, 23, 42, 0.2)",
-          }}
-        >
-          {notice}
-        </div>
-      )}
-
       {/* Fullscreen Blocking Overlay */}
       {fullscreenBlocked && !cameraBlocked && (
         <div

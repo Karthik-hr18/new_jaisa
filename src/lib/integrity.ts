@@ -1,7 +1,6 @@
 import {
   FLUSH_INTERVAL_MS,
   MAX_EVENTS_PER_BATCH,
-  PASTE_CHAR_FLAG_THRESHOLD,
   SNAPSHOT_INTERVAL_MS,
 } from "@/domain/constants";
 import {
@@ -120,7 +119,6 @@ export interface IntegrityClient {
 
 export interface IntegrityClientOptions {
   onCameraStatus?: (status: CameraStatus) => void;
-  onNotice?: (message: string) => void;
 }
 
 export function createIntegrityClient(
@@ -420,7 +418,6 @@ export function createIntegrityClient(
       data: { source: "visibilitychange" },
     });
     if (nextType === "integrity_blur" && !wasBlur) {
-      options.onNotice?.("Tab switch detected — logged for review.");
       triggerEventSnapshot("tab_switch");
     }
   };
@@ -433,7 +430,6 @@ export function createIntegrityClient(
       data: { source: "blur" },
     });
     if (!wasBlur) {
-      options.onNotice?.("Window focus lost — logged for review.");
       triggerEventSnapshot("tab_switch");
     }
   };
@@ -509,10 +505,6 @@ export function createIntegrityClient(
         if (!snap) return;
         lastEventSnapshotAt = Date.now();
         enqueue(snap);
-        const reasons = Array.isArray(snap.data.suspiciousReasons)
-          ? (snap.data.suspiciousReasons as string[]).join(", ").replaceAll("_", " ")
-          : "suspicious activity";
-        options.onNotice?.(`Alert captured (${reasons}) — logged for review.`);
         void flush(false);
       })
       .finally(() => {
@@ -528,9 +520,6 @@ export function createIntegrityClient(
         clientTime: new Date().toISOString(),
         data: { charCount: text.length },
       });
-      if (text.length > PASTE_CHAR_FLAG_THRESHOLD) {
-        options.onNotice?.(`Large paste detected (${text.length} chars) — logged for review.`);
-      }
     },
     recordFullscreenExit() {
       enqueue({
@@ -538,7 +527,6 @@ export function createIntegrityClient(
         clientTime: new Date().toISOString(),
         data: { source: "fullscreenchange" },
       });
-      options.onNotice?.("Fullscreen exit detected — logged for review.");
       void flush(false);
     },
     retryCamera: startCamera,
