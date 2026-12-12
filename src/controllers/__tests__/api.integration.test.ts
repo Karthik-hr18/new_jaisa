@@ -109,6 +109,32 @@ describe("API integration tests (assessment_app_test)", () => {
     expect(await batchRes.json()).toEqual({ accepted: 1, dropped: 1 });
   });
 
+  it("returns 200 with { accepted: 0, dropped: 0 } for empty batch and 400 for 101 events", async () => {
+    const startRes = await startRoute(
+      makeJsonRequest("http://localhost/api/sessions/start", {
+        name: "Frank",
+        email: "frank@example.com",
+      })
+    );
+    const { token } = await startRes.json();
+
+    const emptyRes = await eventsRoute(
+      makeJsonRequest("http://localhost/api/sessions/events", { events: [] }, token)
+    );
+    expect(emptyRes.status).toBe(200);
+    expect(await emptyRes.json()).toEqual({ accepted: 0, dropped: 0 });
+
+    const oversizedBatch = Array.from({ length: 101 }, () => ({
+      type: "integrity_blur",
+      clientTime: new Date().toISOString(),
+      data: {},
+    }));
+    const overLimitRes = await eventsRoute(
+      makeJsonRequest("http://localhost/api/sessions/events", { events: oversizedBatch }, token)
+    );
+    expect(overLimitRes.status).toBe(400);
+  });
+
   it("enforces atomic submit (one 200, concurrent second gets 409) and 409 on events after submit", async () => {
     const startRes = await startRoute(
       makeJsonRequest("http://localhost/api/sessions/start", {
