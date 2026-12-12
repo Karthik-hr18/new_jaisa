@@ -1,11 +1,11 @@
 import type { ObjectDetection } from "@tensorflow-models/coco-ssd";
 
 const PROHIBITED_CLASSES = new Set(["cell phone", "laptop", "book", "remote"]);
-const MIN_CONFIDENCE = 0.45;
+const MIN_CONFIDENCE = 0.35;
 
 let modelPromise: Promise<ObjectDetection | null> | null = null;
 
-async function loadObjectModel(): Promise<ObjectDetection | null> {
+export async function loadObjectModel(): Promise<ObjectDetection | null> {
   if (typeof window === "undefined") return null;
   if (!modelPromise) {
     modelPromise = (async () => {

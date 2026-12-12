@@ -4,7 +4,7 @@ import {
   detectFacesFromSource,
   loadStoredReferenceDescriptor,
 } from "./faceVerify";
-import { detectProhibitedObjects } from "./objectDetect";
+import { detectProhibitedObjects, loadObjectModel } from "./objectDetect";
 
 export interface QueuedEvent {
   type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot" | "camera_revoked";
@@ -231,6 +231,7 @@ export function createIntegrityClient(
 
       cameraLostReported = false;
       options.onCameraStatus?.("live");
+      void loadObjectModel();
       return true;
     } catch {
       handleCameraLost("denied", "permission_denied");
@@ -273,7 +274,7 @@ export function createIntegrityClient(
           prevLuma = luma;
 
           let faceFields: Record<string, unknown> = {};
-          const detection = await detectFacesFromSource(canvas);
+          const detection = await detectFacesFromSource(videoEl);
           if (detection) {
             faceFields = { faceCount: detection.faceCount };
             const refDescriptor = loadStoredReferenceDescriptor();
@@ -284,7 +285,7 @@ export function createIntegrityClient(
             }
           }
 
-          const detectedObjects = await detectProhibitedObjects(canvas);
+          const detectedObjects = await detectProhibitedObjects(videoEl);
 
           ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
           ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
