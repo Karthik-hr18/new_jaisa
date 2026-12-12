@@ -6,6 +6,8 @@ A take-home proctored coding assessment web application built with Next.js (App 
 
 ## Setup Steps
 
+> See [WALKTHROUGH.md](./WALKTHROUGH.md) for a visual end-to-end guide covering the candidate flow and reviewer dashboard.
+
 1. **Install dependencies:**
    ```bash
    npm install
@@ -46,7 +48,7 @@ A take-home proctored coding assessment web application built with Next.js (App 
 - **Pure Domain Logic (`src/domain/`)**: `constants.ts`, `timer.ts`, `telemetry.ts`, and `flags.ts` have zero React, Next.js, or DB imports, making them fast and deterministic to unit test.
 - **Server-Only Guard (`src/server/`)**: `db.ts`, `request.ts`, and `reviewer.ts` start with `import "server-only";` to prevent accidental client-bundle imports.
 - **Plain `<textarea>` + `highlight.js` + Night/Day Mode**: Keeps the candidate editor dependency-free with a **Day Mode / Night Mode** toggle on `/assessment` (persisted in `localStorage` under `assessment_editor_theme`), while using `highlight.js` on `/reviewer/sessions/[id]`.
-- **Webcam & Face Verification (`@vladmandic/face-api`)**: Optional live webcam capture on `/consent` and `/assessment` with lightweight browser-side models stored in `public/models/` (`tiny_face_detector`, `face_landmark_68_tiny`, `face_recognition`) to detect no-face frames, multiple faces, and face mismatches against the consent baseline descriptor (`distance <= 0.6`). Automatically falls back to synthetic placeholder canvas frames when no camera is available (e.g., headless Playwright E2E).
+- **Webcam & Face Verification (`@vladmandic/face-api`)**: Mandatory live webcam check on `/consent` with lightweight browser-side models stored in `public/models/` (`tiny_face_detector`, `face_landmark_68_tiny`, `face_recognition`) to detect no-face frames, multiple faces, and face mismatches against the consent baseline descriptor (`distance <= 0.6`). Revoking camera access mid-test locks the editor behind a blocking modal and immediately logs a `camera_revoked` event. Playwright E2E uses Chromium's fake camera flags (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`).
 - **Ambiguity Resolutions**:
   - **`flagCount` definition**: Computed as `(blurCount > 3 ? 1 : 0) + largePasteCount` so exceeding the blur threshold counts as one flag and each paste over 100 characters counts as one flag.
   - **Snapshot payload format**: Expects `data.dataUrl` starting with `data:image/jpeg` and enforces the 100KB limit via UTF-8 byte length.
