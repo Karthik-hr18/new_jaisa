@@ -1,4 +1,9 @@
-import { BLUR_FLAG_THRESHOLD, PASTE_CHAR_FLAG_THRESHOLD } from "./constants";
+import {
+  BLUR_FLAG_THRESHOLD,
+  FULLSCREEN_EXIT_FLAG_THRESHOLD,
+  NO_FACE_FLAG_THRESHOLD,
+  PASTE_CHAR_FLAG_THRESHOLD,
+} from "./constants";
 
 export interface FlagSummary {
   blurCount: number;
@@ -19,10 +24,15 @@ export function computeFlags(events: EventLike[]): FlagSummary {
   let blurCount = 0;
   let largePasteCount = 0;
   let snapshotCount = 0;
+  let fullscreenExitCount = 0;
+  let noFaceCount = 0;
+  let multipleFaceCount = 0;
 
   for (const event of events) {
     if (event.type === "integrity_blur") {
       blurCount += 1;
+    } else if (event.type === "fullscreen_exit") {
+      fullscreenExitCount += 1;
     } else if (event.type === "clipboard_paste") {
       const charCount = event.data?.charCount;
       if (typeof charCount === "number" && charCount > PASTE_CHAR_FLAG_THRESHOLD) {
@@ -30,10 +40,20 @@ export function computeFlags(events: EventLike[]): FlagSummary {
       }
     } else if (event.type === "snapshot") {
       snapshotCount += 1;
+      const faceCount = event.data?.faceCount;
+      if (typeof faceCount === "number") {
+        if (faceCount === 0) noFaceCount += 1;
+        else if (faceCount > 1) multipleFaceCount += 1;
+      }
     }
   }
 
-  const flagCount = (blurCount > BLUR_FLAG_THRESHOLD ? 1 : 0) + largePasteCount;
+  const flagCount =
+    (blurCount > BLUR_FLAG_THRESHOLD ? 1 : 0) +
+    largePasteCount +
+    (fullscreenExitCount > FULLSCREEN_EXIT_FLAG_THRESHOLD ? 1 : 0) +
+    multipleFaceCount +
+    (noFaceCount > NO_FACE_FLAG_THRESHOLD ? 1 : 0);
 
   return {
     blurCount,
@@ -41,6 +61,17 @@ export function computeFlags(events: EventLike[]): FlagSummary {
     snapshotCount,
     flagCount,
   };
+}
+
+/**
+ * Counts fullscreen_exit events recorded during a session.
+ */
+export function countFullscreenExits(events: EventLike[]): number {
+  let count = 0;
+  for (const event of events) {
+    if (event.type === "fullscreen_exit") count += 1;
+  }
+  return count;
 }
 
 export interface FaceAlertSummary {

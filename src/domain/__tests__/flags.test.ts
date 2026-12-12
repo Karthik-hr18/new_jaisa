@@ -3,6 +3,7 @@ import {
   computeFaceAlerts,
   computeFlags,
   countCameraRevoked,
+  countFullscreenExits,
   countProhibitedObjectFrames,
 } from "../flags";
 
@@ -77,5 +78,28 @@ describe("flags", () => {
       { type: "integrity_blur", data: {} },
     ];
     expect(countProhibitedObjectFrames(events)).toBe(2);
+  });
+
+  it("flags fullscreen exits > 3, any multiple faces, and no face > 3", () => {
+    const underThreshold = [
+      { type: "fullscreen_exit" },
+      { type: "fullscreen_exit" },
+      { type: "fullscreen_exit" },
+      { type: "snapshot", data: { faceCount: 0 } },
+      { type: "snapshot", data: { faceCount: 0 } },
+      { type: "snapshot", data: { faceCount: 0 } },
+    ];
+    expect(computeFlags(underThreshold).flagCount).toBe(0);
+    expect(countFullscreenExits(underThreshold)).toBe(3);
+
+    const overThreshold = [
+      ...underThreshold,
+      { type: "fullscreen_exit" }, // 4th -> +1 flag
+      { type: "snapshot", data: { faceCount: 0 } }, // 4th -> +1 flag
+      { type: "snapshot", data: { faceCount: 2 } }, // multiple -> +1 flag
+      { type: "snapshot", data: { faceCount: 3 } }, // multiple -> +1 flag
+    ];
+    expect(computeFlags(overThreshold).flagCount).toBe(4);
+    expect(countFullscreenExits(overThreshold)).toBe(4);
   });
 });

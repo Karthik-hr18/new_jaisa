@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import {
   computeFaceAlerts,
   countCameraRevoked,
+  countFullscreenExits,
   countProhibitedObjectFrames,
 } from "@/domain/flags";
 import { distanceToSimilarityPercent } from "@/lib/faceVerify";
@@ -47,6 +48,7 @@ const EVENT_BADGE_COLORS: Record<string, { bg: string; color: string }> = {
   clipboard_paste: { bg: "#fce7f3", color: "#9d174d" },
   snapshot: { bg: "#ede9fe", color: "#5b21b6" },
   camera_revoked: { bg: "#fee2e2", color: "#991b1b" },
+  fullscreen_exit: { bg: "#ffedd5", color: "#9a3412" },
 };
 
 export default function ReviewerSessionDetailPage({
@@ -180,6 +182,7 @@ export default function ReviewerSessionDetailPage({
   const { session, events, flags, telemetryWarnings } = detail;
   const faceAlerts = computeFaceAlerts(events);
   const cameraRevokedCount = countCameraRevoked(events);
+  const fullscreenExitCount = countFullscreenExits(events);
   const prohibitedObjectCount = countProhibitedObjectFrames(events);
   const hasAlerts =
     faceAlerts.noFaceCount > 0 ||
@@ -322,6 +325,7 @@ export default function ReviewerSessionDetailPage({
           {[
             { label: "Total Flags", value: flags.flagCount, alert: flags.flagCount > 0 },
             { label: "Blur Events", value: flags.blurCount, alert: flags.blurCount > 3 },
+            { label: "Fullscreen Exits", value: fullscreenExitCount, alert: fullscreenExitCount > 3 },
             { label: "Large Pastes (>100)", value: flags.largePasteCount, alert: flags.largePasteCount > 0 },
             { label: "Snapshots", value: flags.snapshotCount, alert: false },
           ].map((item) => (

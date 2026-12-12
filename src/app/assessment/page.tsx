@@ -143,6 +143,7 @@ export default function AssessmentPage() {
   codeRef.current = code;
 
   const submittedRef = useRef(false);
+  const wasFullscreenRef = useRef(false);
   const startInFlightRef = useRef<Promise<{ token: string; expiresAt: string } | null> | null>(null);
   const clientRef = useRef<IntegrityClient | null>(null);
   const tokenRef = useRef<string | null>(null);
@@ -157,7 +158,12 @@ export default function AssessmentPage() {
     }
 
     const syncFullscreen = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(document.fullscreenElement);
+      if (wasFullscreenRef.current && !active && !submittedRef.current) {
+        clientRef.current?.recordFullscreenExit();
+      }
+      wasFullscreenRef.current = active;
+      setIsFullscreen(active);
     };
     syncFullscreen();
     document.addEventListener("fullscreenchange", syncFullscreen);

@@ -8,7 +8,13 @@ import { detectProhibitedObjects, loadObjectModel } from "./objectDetect";
 import { getActiveScreenStream, stopActiveScreenStream } from "./screenShare";
 
 export interface QueuedEvent {
-  type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot" | "camera_revoked";
+  type:
+    | "integrity_blur"
+    | "integrity_focus"
+    | "clipboard_paste"
+    | "snapshot"
+    | "camera_revoked"
+    | "fullscreen_exit";
   clientTime: string;
   data: Record<string, unknown>;
 }
@@ -99,6 +105,7 @@ export function capturePlaceholderSnapshot(): string | null {
 
 export interface IntegrityClient {
   recordPaste: (text: string) => void;
+  recordFullscreenExit: () => void;
   retryCamera: () => Promise<boolean>;
   flush: (useKeepalive?: boolean) => Promise<void>;
   stop: () => void;
@@ -462,6 +469,14 @@ export function createIntegrityClient(
         clientTime: new Date().toISOString(),
         data: { charCount: text.length },
       });
+    },
+    recordFullscreenExit() {
+      enqueue({
+        type: "fullscreen_exit",
+        clientTime: new Date().toISOString(),
+        data: { source: "fullscreenchange" },
+      });
+      void flush(false);
     },
     retryCamera: startCamera,
     flush,
