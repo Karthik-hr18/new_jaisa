@@ -96,129 +96,132 @@ export default function ConsentPage() {
   };
 
   return (
-    <main style={{ maxWidth: 560, margin: "4rem auto", padding: "0 1rem" }}>
-      <h1>Assessment Monitoring Consent</h1>
-      <p style={{ color: "#374151", lineHeight: 1.6 }}>
-        Before starting, please review and acknowledge the proctoring terms for this
-        15-minute assessment:
-      </p>
-      <ul style={{ color: "#374151", lineHeight: 1.7 }}>
-        <li>Periodic webcam/screen snapshot frames are captured every 30 seconds.</li>
-        <li>Window focus, tab visibility changes, and clipboard paste sizes are recorded.</li>
-        <li>Your session automatically submits when the 15:00 timer reaches zero.</li>
-      </ul>
+    <main className="page-shell-narrow" style={{ maxWidth: 620 }}>
+      <div className="card">
+        <div
+          style={{
+            display: "inline-flex",
+            padding: "0.25rem 0.65rem",
+            borderRadius: 9999,
+            background: "#eff6ff",
+            color: "#1d4ed8",
+            fontSize: "0.78rem",
+            fontWeight: 600,
+            marginBottom: "0.85rem",
+          }}
+        >
+          Step 2 of 2
+        </div>
+        <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.65rem", letterSpacing: "-0.02em" }}>
+          Assessment Monitoring Consent
+        </h1>
+        <p style={{ color: "var(--text-muted)", lineHeight: 1.6, marginTop: 0 }}>
+          Before starting, please review and acknowledge the proctoring terms for this
+          15-minute assessment:
+        </p>
+        <ul style={{ color: "var(--text-muted)", lineHeight: 1.75, paddingLeft: "1.25rem" }}>
+          <li>Periodic webcam/screen snapshot frames are captured every 30 seconds.</li>
+          <li>Window focus, tab visibility changes, and clipboard paste sizes are recorded.</li>
+          <li>Your session automatically submits when the 15:00 timer reaches zero.</li>
+        </ul>
 
-      <div
-        style={{
-          border: "1px solid #e5e7eb",
-          borderRadius: 6,
-          padding: "1rem",
-          marginTop: "1rem",
-          backgroundColor: "#f9fafb",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-          <span style={{ fontSize: "0.95rem", color: "#111827" }}>
-            <strong>Webcam Check:</strong>{" "}
-            {cameraState === "idle" && "Not checked yet"}
-            {cameraState === "ready" && "Camera ready"}
-            {cameraState === "denied" && "Unavailable — placeholder snapshots will be used"}
-          </span>
-          {cameraState !== "ready" ? (
-            <button
-              type="button"
-              onClick={() => void handleEnableCamera()}
+        <div className="card-subtle" style={{ marginTop: "1.25rem" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+            <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
+              <strong>Webcam Check:</strong>{" "}
+              {cameraState === "idle" && "Not checked yet"}
+              {cameraState === "ready" && "Camera ready"}
+              {cameraState === "denied" && "Unavailable — placeholder snapshots will be used"}
+            </span>
+            {cameraState !== "ready" ? (
+              <button
+                type="button"
+                onClick={() => void handleEnableCamera()}
+                className="btn btn-secondary"
+                style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+              >
+                Enable Camera
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void captureReferenceFace()}
+                className="btn btn-ghost"
+                style={{ whiteSpace: "nowrap" }}
+              >
+                {faceState === "registered" ? "Re-capture Face" : "Capture Face"}
+              </button>
+            )}
+          </div>
+
+          {cameraState === "ready" && (
+            <p
               style={{
-                padding: "0.45rem 0.9rem",
-                fontSize: "0.9rem",
-                backgroundColor: "#111827",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: 4,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
+                margin: "0.5rem 0 0",
+                fontSize: "0.84rem",
+                fontWeight: 500,
+                color:
+                  faceState === "registered"
+                    ? "#166534"
+                    : faceState === "no_face" || faceState === "multiple_faces"
+                      ? "#b91c1c"
+                      : "var(--text-muted)",
               }}
             >
-              Enable Camera
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void captureReferenceFace()}
-              style={{
-                padding: "0.45rem 0.9rem",
-                fontSize: "0.85rem",
-                backgroundColor: "#374151",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: 4,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {faceState === "registered" ? "Re-capture Face" : "Capture Face"}
-            </button>
+              {faceState === "checking" && "Checking face in frame..."}
+              {faceState === "registered" && "Face registered for identity verification."}
+              {faceState === "no_face" && "No face detected — look at the camera and click Capture Face."}
+              {faceState === "multiple_faces" && "Multiple faces detected — ensure only you are visible."}
+              {faceState === "unavailable" && "Face models not loaded (public/models) — continuing with webcam snapshots."}
+            </p>
           )}
+
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            style={{
+              display: cameraState === "ready" ? "block" : "none",
+              width: 240,
+              height: 135,
+              marginTop: "0.85rem",
+              borderRadius: 8,
+              backgroundColor: "#0f172a",
+              border: "1px solid var(--border-strong)",
+            }}
+          />
         </div>
 
-        {cameraState === "ready" && (
-          <p style={{ margin: "0.5rem 0 0 0", fontSize: "0.85rem", color: faceState === "registered" ? "#166534" : faceState === "no_face" || faceState === "multiple_faces" ? "#b91c1c" : "#4b5563" }}>
-            {faceState === "checking" && "Checking face in frame..."}
-            {faceState === "registered" && "Face registered for identity verification."}
-            {faceState === "no_face" && "No face detected — look at the camera and click Capture Face."}
-            {faceState === "multiple_faces" && "Multiple faces detected — ensure only you are visible."}
-            {faceState === "unavailable" && "Face models not loaded (public/models) — continuing with webcam snapshots."}
-          </p>
-        )}
-
-        <video
-          ref={videoRef}
-          muted
-          playsInline
+        <label
           style={{
-            display: cameraState === "ready" ? "block" : "none",
-            width: 240,
-            height: 135,
-            marginTop: "0.75rem",
-            borderRadius: 4,
-            backgroundColor: "#111827",
+            display: "flex",
+            alignItems: "flex-start",
+            gap: "0.6rem",
+            margin: "1.5rem 0",
+            cursor: "pointer",
+            fontSize: "0.93rem",
+            color: "var(--text)",
           }}
-        />
+        >
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            style={{ marginTop: "0.2rem", width: 16, height: 16, accentColor: "var(--primary)" }}
+          />
+          <span>I acknowledge and consent to webcam and screen monitoring during this assessment.</span>
+        </label>
+
+        <button
+          type="button"
+          disabled={!agreed}
+          onClick={handleContinue}
+          className="btn btn-primary"
+          style={{ width: "100%" }}
+        >
+          Start Assessment
+        </button>
       </div>
-
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.5rem",
-          margin: "1.5rem 0",
-          cursor: "pointer",
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(e) => setAgreed(e.target.checked)}
-        />
-        <span>I acknowledge and consent to webcam and screen monitoring during this assessment.</span>
-      </label>
-
-      <button
-        type="button"
-        disabled={!agreed}
-        onClick={handleContinue}
-        style={{
-          padding: "0.65rem 1.25rem",
-          fontSize: "1rem",
-          backgroundColor: agreed ? "#2563eb" : "#9ca3af",
-          color: "#ffffff",
-          border: "none",
-          borderRadius: 4,
-          cursor: agreed ? "pointer" : "not-allowed",
-        }}
-      >
-        Start Assessment
-      </button>
     </main>
   );
 }

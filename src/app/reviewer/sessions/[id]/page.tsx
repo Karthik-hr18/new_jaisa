@@ -90,17 +90,21 @@ export default function ReviewerSessionDetailPage({
 
   if (loading) {
     return (
-      <main style={{ maxWidth: 960, margin: "3rem auto", padding: "0 1rem" }}>
-        <p>Loading session...</p>
+      <main className="page-shell">
+        <div className="card">
+          <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading session...</p>
+        </div>
       </main>
     );
   }
 
   if (error || !detail) {
     return (
-      <main style={{ maxWidth: 960, margin: "3rem auto", padding: "0 1rem" }}>
-        <p style={{ color: "#dc2626" }}>{error || "Session not found"}</p>
-        <Link href="/reviewer/sessions">← Back to Sessions</Link>
+      <main className="page-shell">
+        <div className="card">
+          <p style={{ color: "var(--danger)", marginTop: 0 }}>{error || "Session not found"}</p>
+          <Link href="/reviewer/sessions">← Back to Sessions</Link>
+        </div>
       </main>
     );
   }
@@ -113,12 +117,11 @@ export default function ReviewerSessionDetailPage({
     faceAlerts.faceMismatchCount > 0;
 
   return (
-    <main style={{ maxWidth: 960, margin: "2.5rem auto", padding: "0 1rem" }}>
-      <p style={{ marginBottom: "1rem" }}>
-        <Link href="/reviewer/sessions" style={{ color: "#2563eb" }}>
-          ← Back to Sessions
-        </Link>
-      </p>
+    <main className="page-shell">
+      <div className="card">
+        <p style={{ marginTop: 0, marginBottom: "1rem", fontSize: "0.9rem" }}>
+          <Link href="/reviewer/sessions">← Back to Sessions</Link>
+        </p>
 
       <header
         style={{
@@ -392,6 +395,7 @@ export default function ReviewerSessionDetailPage({
           </ul>
         )}
       </section>
+      </div>
     </main>
   );
 }

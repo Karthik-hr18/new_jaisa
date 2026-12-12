@@ -18,6 +18,7 @@ export default function AssessmentPage() {
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("initializing");
+  const [editorTheme, setEditorTheme] = useState<"day" | "night">("night");
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +30,21 @@ export default function AssessmentPage() {
   const startInFlightRef = useRef<Promise<{ token: string; expiresAt: string } | null> | null>(null);
   const clientRef = useRef<IntegrityClient | null>(null);
   const tokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("assessment_editor_theme");
+    if (savedTheme === "day" || savedTheme === "night") {
+      setEditorTheme(savedTheme);
+    }
+  }, []);
+
+  const toggleEditorTheme = () => {
+    setEditorTheme((prev) => {
+      const next = prev === "night" ? "day" : "night";
+      localStorage.setItem("assessment_editor_theme", next);
+      return next;
+    });
+  };
 
   const performSubmit = useCallback(async () => {
     if (submittedRef.current || !tokenRef.current) return;
@@ -155,115 +171,173 @@ export default function AssessmentPage() {
     clientRef.current?.recordPaste(pasted);
   };
 
+  const isNight = editorTheme === "night";
+
   return (
-    <main style={{ maxWidth: 800, margin: "2rem auto", padding: "0 1rem" }}>
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          borderBottom: "1px solid #e5e7eb",
-          paddingBottom: "1rem",
-          marginBottom: "1.5rem",
-        }}
-      >
-        <h1 style={{ margin: 0, fontSize: "1.5rem" }}>Coding Assessment</h1>
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <span
-            style={{
-              fontSize: "0.8rem",
-              fontWeight: 600,
-              padding: "0.2rem 0.6rem",
-              borderRadius: 9999,
-              backgroundColor:
-                cameraStatus === "live"
-                  ? "#dcfce7"
-                  : cameraStatus === "placeholder"
-                    ? "#f3f4f6"
-                    : "#fef3c7",
-              color:
-                cameraStatus === "live"
-                  ? "#166534"
-                  : cameraStatus === "placeholder"
-                    ? "#4b5563"
-                    : "#92400e",
-            }}
-          >
-            Camera:{" "}
-            {cameraStatus === "live"
-              ? "Live"
-              : cameraStatus === "placeholder"
-                ? "Placeholder"
-                : "Checking..."}
-          </span>
-          <div
-            data-testid="countdown-timer"
-            style={{
-              fontSize: "1.25rem",
-              fontWeight: 700,
-              fontVariantNumeric: "tabular-nums",
-              color: timeLeftMs !== null && timeLeftMs < 60_000 ? "#dc2626" : "#111827",
-            }}
-          >
-            {timeLeftMs === null ? "--:--" : formatCountdown(timeLeftMs)}
+    <main className="page-shell" style={{ maxWidth: 900 }}>
+      <div className="card">
+        <header
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+            borderBottom: "1px solid var(--border)",
+            paddingBottom: "1rem",
+            marginBottom: "1.5rem",
+          }}
+        >
+          <h1 style={{ margin: 0, fontSize: "1.5rem", letterSpacing: "-0.02em" }}>
+            Coding Assessment
+          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span
+              style={{
+                fontSize: "0.8rem",
+                fontWeight: 600,
+                padding: "0.25rem 0.65rem",
+                borderRadius: 9999,
+                backgroundColor:
+                  cameraStatus === "live"
+                    ? "#dcfce7"
+                    : cameraStatus === "placeholder"
+                      ? "#f1f5f9"
+                      : "#fef3c7",
+                color:
+                  cameraStatus === "live"
+                    ? "#166534"
+                    : cameraStatus === "placeholder"
+                      ? "#475569"
+                      : "#92400e",
+              }}
+            >
+              Camera:{" "}
+              {cameraStatus === "live"
+                ? "Live"
+                : cameraStatus === "placeholder"
+                  ? "Placeholder"
+                  : "Checking..."}
+            </span>
+            <div
+              data-testid="countdown-timer"
+              style={{
+                fontSize: "1.15rem",
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums",
+                padding: "0.25rem 0.7rem",
+                borderRadius: 8,
+                backgroundColor:
+                  timeLeftMs !== null && timeLeftMs < 60_000 ? "#fef2f2" : "#f1f5f9",
+                color:
+                  timeLeftMs !== null && timeLeftMs < 60_000 ? "#dc2626" : "#0f172a",
+              }}
+            >
+              {timeLeftMs === null ? "--:--" : formatCountdown(timeLeftMs)}
+            </div>
           </div>
+        </header>
+
+        <section className="card-subtle" style={{ marginBottom: "1.25rem" }}>
+          <h2 style={{ margin: "0 0 0.35rem", fontSize: "1.05rem" }}>Problem: Two Sum</h2>
+          <p style={{ margin: 0, color: "var(--text-muted)", lineHeight: 1.55 }}>
+            Given an array of integers <code>nums</code> and an integer <code>target</code>,
+            return indices of the two numbers such that they add up to <code>target</code>.
+          </p>
+        </section>
+
+        <div
+          style={{
+            borderRadius: 10,
+            overflow: "hidden",
+            border: isNight ? "1px solid #334155" : "1px solid var(--border-strong)",
+            backgroundColor: isNight ? "#0f172a" : "#ffffff",
+            marginBottom: "1.15rem",
+            transition: "background-color 0.2s ease, border-color 0.2s ease",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "0.55rem 0.85rem",
+              backgroundColor: isNight ? "#1e293b" : "#f8fafc",
+              borderBottom: isNight ? "1px solid #334155" : "1px solid var(--border)",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "0.8rem",
+                fontWeight: 600,
+                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                color: isNight ? "#cbd5e1" : "#475569",
+              }}
+            >
+              solution.js
+            </span>
+            <button
+              type="button"
+              onClick={toggleEditorTheme}
+              aria-label="Toggle editor theme"
+              style={{
+                padding: "0.3rem 0.65rem",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                borderRadius: 6,
+                cursor: "pointer",
+                border: isNight ? "1px solid #475569" : "1px solid #cbd5e1",
+                backgroundColor: isNight ? "#0f172a" : "#ffffff",
+                color: isNight ? "#e2e8f0" : "#0f172a",
+              }}
+            >
+              {isNight ? "Day Mode" : "Night Mode"}
+            </button>
+          </div>
+          <textarea
+            aria-label="Code editor"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onPaste={handlePaste}
+            disabled={!sessionReady || expired || submitting}
+            placeholder="// Write your solution here..."
+            rows={16}
+            style={{
+              display: "block",
+              width: "100%",
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontSize: "0.95rem",
+              lineHeight: 1.6,
+              padding: "0.95rem 1rem",
+              border: "none",
+              outline: "none",
+              resize: "vertical",
+              backgroundColor: isNight ? "#0f172a" : "#ffffff",
+              color: isNight ? "#e2e8f0" : "#0f172a",
+              caretColor: isNight ? "#60a5fa" : "#2563eb",
+              opacity: !sessionReady || expired || submitting ? 0.7 : 1,
+            }}
+          />
         </div>
-      </header>
 
-      <section
-        style={{
-          backgroundColor: "#f9fafb",
-          border: "1px solid #e5e7eb",
-          borderRadius: 6,
-          padding: "1rem",
-          marginBottom: "1.5rem",
-        }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: "1.1rem" }}>Problem: Two Sum</h2>
-        <p style={{ marginBottom: 0, color: "#374151" }}>
-          Given an array of integers <code>nums</code> and an integer <code>target</code>,
-          return indices of the two numbers such that they add up to <code>target</code>.
-        </p>
-      </section>
+        {error && (
+          <p role="alert" className="field-error" style={{ marginBottom: "0.85rem" }}>
+            {error}
+          </p>
+        )}
 
-      <textarea
-        aria-label="Code editor"
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        onPaste={handlePaste}
-        disabled={!sessionReady || expired || submitting}
-        placeholder="// Write your solution here..."
-        rows={16}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-          fontSize: "0.95rem",
-          padding: "0.75rem",
-          border: "1px solid #d1d5db",
-          borderRadius: 6,
-          marginBottom: "1rem",
-        }}
-      />
-
-      {error && <p style={{ color: "#dc2626" }}>{error}</p>}
-
-      <button
-        type="button"
-        disabled={!sessionReady || submitting || expired}
-        onClick={() => void performSubmit()}
-        style={{
-          padding: "0.65rem 1.5rem",
-          fontSize: "1rem",
-          backgroundColor: !sessionReady || submitting || expired ? "#9ca3af" : "#16a34a",
-          color: "#ffffff",
-          border: "none",
-          borderRadius: 4,
-          cursor: !sessionReady || submitting || expired ? "not-allowed" : "pointer",
-        }}
-      >
-        {submitting ? "Submitting..." : "Submit"}
-      </button>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            disabled={!sessionReady || submitting || expired}
+            onClick={() => void performSubmit()}
+            className="btn btn-success"
+            style={{ minWidth: 140 }}
+          >
+            {submitting ? "Submitting..." : "Submit"}
+          </button>
+        </div>
+      </div>
     </main>
   );
 }

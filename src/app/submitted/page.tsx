@@ -23,31 +23,44 @@ export default function SubmittedPage() {
   }, []);
 
   return (
-    <main style={{ maxWidth: 520, margin: "4rem auto", padding: "0 1rem" }}>
-      <h1>Assessment Submitted</h1>
-      {result ? (
+    <main className="page-shell-narrow">
+      <div className="card" style={{ textAlign: "center" }}>
         <div
           style={{
-            backgroundColor: "#f9fafb",
-            border: "1px solid #e5e7eb",
-            borderRadius: 6,
-            padding: "1rem",
-            marginTop: "1rem",
+            width: 52,
+            height: 52,
+            borderRadius: "50%",
+            backgroundColor: "#dcfce7",
+            color: "#16a34a",
+            fontSize: "1.6rem",
+            fontWeight: 700,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: "1rem",
           }}
         >
-          <p style={{ margin: "0 0 0.5rem 0" }}>
-            <strong>Final Status:</strong> {result.status}
-          </p>
-          <p style={{ margin: 0 }}>
-            <strong>Late Submission:</strong> {result.late ? "Yes" : "No"}
-          </p>
+          ✓
         </div>
-      ) : (
-        <p>Your assessment has been recorded.</p>
-      )}
-      <p style={{ marginTop: "1.5rem" }}>
-        <Link href="/">Return to Home</Link>
-      </p>
+        <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.65rem" }}>Assessment Submitted</h1>
+        {result ? (
+          <div className="card-subtle" style={{ marginTop: "1.25rem", textAlign: "left" }}>
+            <p style={{ margin: "0 0 0.5rem" }}>
+              <strong>Final Status:</strong> {result.status}
+            </p>
+            <p style={{ margin: 0 }}>
+              <strong>Late Submission:</strong> {result.late ? "Yes" : "No"}
+            </p>
+          </div>
+        ) : (
+          <p style={{ color: "var(--text-muted)" }}>Your assessment has been recorded.</p>
+        )}
+        <p style={{ marginTop: "1.5rem", marginBottom: 0 }}>
+          <Link href="/" className="btn btn-primary" style={{ textDecoration: "none" }}>
+            Return to Home
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }
