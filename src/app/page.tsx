@@ -122,23 +122,24 @@ export default function HomePage() {
           {/* Left Panel: Assessment Overview */}
           <section
             style={{
-              backgroundColor: "#0f172a",
-              color: "#f8fafc",
+              background: "linear-gradient(160deg, #eff6ff 0%, #f0f9ff 55%, #f0fdf4 100%)",
+              color: "#0f172a",
               padding: "2.5rem 2.25rem",
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
               gap: "2rem",
+              borderRight: "1px solid #e2e8f0",
             }}
           >
             <div>
               <div
                 style={{
                   display: "inline-flex",
-                  padding: "0.25rem 0.65rem",
-                  borderRadius: 4,
-                  backgroundColor: "rgba(22, 163, 74, 0.18)",
-                  color: "#4ade80",
+                  padding: "0.28rem 0.7rem",
+                  borderRadius: 9999,
+                  backgroundColor: "#dbeafe",
+                  color: "#1d4ed8",
                   fontSize: "0.75rem",
                   fontWeight: 700,
                   letterSpacing: "0.03em",
@@ -154,11 +155,12 @@ export default function HomePage() {
                   fontSize: "1.95rem",
                   lineHeight: 1.2,
                   letterSpacing: "-0.02em",
+                  color: "#0f172a",
                 }}
               >
                 Proctored Coding Assessment
               </h1>
-              <p style={{ margin: 0, color: "#94a3b8", lineHeight: 1.6, fontSize: "0.95rem" }}>
+              <p style={{ margin: 0, color: "#475569", lineHeight: 1.6, fontSize: "0.95rem" }}>
                 Complete a single-question timed coding challenge inside a monitored,
                 fullscreen workspace. Your progress and submission are recorded automatically.
               </p>
@@ -178,12 +180,12 @@ export default function HomePage() {
                     justifyContent: "space-between",
                     alignItems: "center",
                     paddingBottom: "0.6rem",
-                    borderBottom: "1px solid #1e293b",
+                    borderBottom: "1px solid #dbeafe",
                     fontSize: "0.85rem",
                   }}
                 >
-                  <span style={{ color: "#94a3b8" }}>{item.label}</span>
-                  <span style={{ fontWeight: 600, color: "#e2e8f0" }}>{item.value}</span>
+                  <span style={{ color: "#64748b" }}>{item.label}</span>
+                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{item.value}</span>
                 </div>
               ))}
             </div>
