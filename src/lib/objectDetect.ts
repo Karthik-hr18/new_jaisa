@@ -1,7 +1,7 @@
 import type { ObjectDetection } from "@tensorflow-models/coco-ssd";
 
 const PROHIBITED_CLASSES = new Set(["cell phone", "laptop", "book", "remote"]);
-const MIN_CONFIDENCE = 0.3;
+const MIN_CONFIDENCE = 0.25;
 
 let modelPromise: Promise<ObjectDetection | null> | null = null;
 
@@ -30,20 +30,21 @@ export async function loadObjectModel(): Promise<ObjectDetection | null> {
 }
 
 /**
- * Detects prohibited objects (cell phone, laptop, book, remote) in a video or canvas frame.
- * Returns a deduplicated list of class names, or [] if none detected or model unavailable.
+ * Detects prohibited objects (cell phone, laptop, book, remote) in a canvas frame.
+ * Passes MIN_CONFIDENCE directly as coco-ssd's 3rd argument (default is 0.5).
  */
 export async function detectProhibitedObjects(
-  source: HTMLVideoElement | HTMLCanvasElement
+  source: HTMLCanvasElement
 ): Promise<string[]> {
+  if (source.width === 0 || source.height === 0) return [];
   const model = await loadObjectModel();
   if (!model) return [];
 
   try {
-    const predictions = await model.detect(source);
+    const predictions = await model.detect(source, 20, MIN_CONFIDENCE);
     const found = new Set<string>();
     for (const pred of predictions) {
-      if (PROHIBITED_CLASSES.has(pred.class) && pred.score >= MIN_CONFIDENCE) {
+      if (PROHIBITED_CLASSES.has(pred.class)) {
         found.add(pred.class);
       }
     }

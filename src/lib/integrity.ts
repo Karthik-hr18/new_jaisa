@@ -241,7 +241,7 @@ export function createIntegrityClient(
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: SNAPSHOT_WIDTH, height: SNAPSHOT_HEIGHT },
+        video: { width: { ideal: 640 }, height: { ideal: 480 } },
       });
       if (stopped) {
         stream.getTracks().forEach((t) => t.stop());
@@ -255,6 +255,14 @@ export function createIntegrityClient(
       video.srcObject = stream;
       video.muted = true;
       video.playsInline = true;
+      video.width = 640;
+      video.height = 480;
+      video.onloadedmetadata = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          video.width = video.videoWidth;
+          video.height = video.videoHeight;
+        }
+      };
       void video.play().catch(() => {});
       videoEl = video;
 
@@ -302,8 +310,19 @@ export function createIntegrityClient(
           const { isDarkFrame, motionScore, luma } = computeFrameMetrics(ctx, prevLuma);
           prevLuma = luma;
 
+          // Full-resolution offscreen canvas for accurate face & object detection
+          // (avoids detached <video> 0x0 tensor issues with TensorFlow.js)
+          const detectCanvas = document.createElement("canvas");
+          detectCanvas.width = videoEl.videoWidth || 640;
+          detectCanvas.height = videoEl.videoHeight || 480;
+          const detectCtx = detectCanvas.getContext("2d");
+          if (detectCtx) {
+            detectCtx.drawImage(videoEl, 0, 0, detectCanvas.width, detectCanvas.height);
+          }
+          const detectionSource = detectCtx ? detectCanvas : canvas;
+
           let faceFields: Record<string, unknown> = {};
-          const detection = await detectFacesFromSource(videoEl);
+          const detection = await detectFacesFromSource(detectionSource);
           if (detection) {
             faceFields = { faceCount: detection.faceCount };
             const refDescriptor = loadStoredReferenceDescriptor();
@@ -314,7 +333,7 @@ export function createIntegrityClient(
             }
           }
 
-          const detectedObjects = await detectProhibitedObjects(videoEl);
+          const detectedObjects = await detectProhibitedObjects(detectionSource);
 
           const suspiciousReasons: string[] = [];
           if (trigger === "tab_switch") suspiciousReasons.push("tab_switch");
