@@ -18,7 +18,7 @@ export async function loadObjectModel(): Promise<ObjectDetection | null> {
         }
         await tf.ready();
         const cocoSsd = await import("@tensorflow-models/coco-ssd");
-        return await cocoSsd.load({ base: "lite_mobilenet_v2" });
+        return await cocoSsd.load({ base: "mobilenet_v2" });
       } catch (err) {
         console.warn("[objectDetect] Failed to load coco-ssd model:", err);
         modelPromise = null;
