@@ -19,6 +19,7 @@ const QUEUE_STORAGE_KEY = "assessment_telemetry_queue";
 const SNAPSHOT_WIDTH = 320;
 const SNAPSHOT_HEIGHT = 180;
 const DARK_FRAME_LUMA_THRESHOLD = 20;
+const EVENT_SNAPSHOT_COOLDOWN_MS = 10 * 1000;
 
 function loadQueue(): QueuedEvent[] {
   if (typeof window === "undefined") return [];
@@ -114,6 +115,7 @@ export function createIntegrityClient(
 ): IntegrityClient {
   let queue: QueuedEvent[] = loadQueue();
   let lastFocusState: "integrity_blur" | "integrity_focus" | null = null;
+  let lastEventSnapshotAt = 0;
   let cameraLostReported = false;
   let flushing = false;
   let stopped = false;
@@ -273,7 +275,7 @@ export function createIntegrityClient(
       });
   }
 
-  const captureSnapshot = async (): Promise<QueuedEvent | null> => {
+  const captureSnapshot = async (trigger: "heartbeat" | "tab_switch" = "heartbeat"): Promise<QueuedEvent | null> => {
     if (typeof document === "undefined") return null;
 
     if (videoEl && videoEl.readyState >= 2) {
@@ -301,11 +303,26 @@ export function createIntegrityClient(
 
           const detectedObjects = await detectProhibitedObjects(videoEl);
 
+          const suspiciousReasons: string[] = [];
+          if (trigger === "tab_switch") suspiciousReasons.push("tab_switch");
+          if (isDarkFrame) suspiciousReasons.push("dark_frame");
+          if (faceFields.faceCount === 0) suspiciousReasons.push("no_face");
+          if (typeof faceFields.faceCount === "number" && faceFields.faceCount > 1) {
+            suspiciousReasons.push("multiple_faces");
+          }
+          if (faceFields.faceMatch === false) suspiciousReasons.push("face_mismatch");
+          if (detectedObjects.length > 0) suspiciousReasons.push("prohibited_object");
+          const suspicious = suspiciousReasons.length > 0;
+
           ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
           ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = suspicious ? "#fca5a5" : "#ffffff";
           ctx.font = "11px monospace";
-          ctx.fillText(new Date().toISOString(), 8, SNAPSHOT_HEIGHT - 8);
+          ctx.fillText(
+            `${suspicious ? "SUSPICIOUS " : ""}${new Date().toISOString()}`,
+            8,
+            SNAPSHOT_HEIGHT - 8
+          );
 
           const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
           return {
@@ -314,10 +331,12 @@ export function createIntegrityClient(
             data: {
               dataUrl,
               source: "webcam",
+              trigger,
               isDarkFrame,
               ...(motionScore !== null ? { motionScore } : {}),
               ...faceFields,
               ...(detectedObjects.length > 0 ? { detectedObjects } : {}),
+              ...(suspicious ? { suspicious: true, suspiciousReasons } : {}),
             },
           };
         }
@@ -334,24 +353,45 @@ export function createIntegrityClient(
       data: {
         dataUrl: fallbackUrl,
         source: "placeholder",
+        trigger,
+        ...(trigger === "tab_switch"
+          ? { suspicious: true, suspiciousReasons: ["tab_switch"] }
+          : {}),
       },
     };
   };
 
-  const onVisibilityChange = () => {
-    enqueue({
-      type: document.hidden ? "integrity_blur" : "integrity_focus",
-      clientTime: new Date().toISOString(),
-      data: { source: "visibilitychange" },
+  const triggerEventSnapshot = (trigger: "tab_switch") => {
+    const now = Date.now();
+    if (now - lastEventSnapshotAt < EVENT_SNAPSHOT_COOLDOWN_MS) return;
+    lastEventSnapshotAt = now;
+    void captureSnapshot(trigger).then((snap) => {
+      if (snap) enqueue(snap);
     });
   };
 
+  const onVisibilityChange = () => {
+    const nextType = document.hidden ? "integrity_blur" : "integrity_focus";
+    enqueue({
+      type: nextType,
+      clientTime: new Date().toISOString(),
+      data: { source: "visibilitychange" },
+    });
+    if (nextType === "integrity_blur") {
+      triggerEventSnapshot("tab_switch");
+    }
+  };
+
   const onWindowBlur = () => {
+    const wasBlur = lastFocusState === "integrity_blur";
     enqueue({
       type: "integrity_blur",
       clientTime: new Date().toISOString(),
       data: { source: "blur" },
     });
+    if (!wasBlur) {
+      triggerEventSnapshot("tab_switch");
+    }
   };
 
   const onWindowFocus = () => {

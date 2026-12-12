@@ -463,18 +463,20 @@ export default function ReviewerSessionDetailPage({
                       ? ev.data.dataUrl
                       : null;
 
+                  const isSuspicious = ev.type === "snapshot" && ev.data.suspicious === true;
+
                   return (
                     <li
                       key={ev.id || idx}
                       style={{
-                        border: "1px solid #e2e8f0",
+                        border: `1px solid ${isSuspicious ? "#fca5a5" : "#e2e8f0"}`,
                         borderRadius: 8,
                         padding: "0.75rem 1rem",
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
                         gap: "1rem",
-                        backgroundColor: "#ffffff",
+                        backgroundColor: isSuspicious ? "#fef2f2" : "#ffffff",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -510,9 +512,15 @@ export default function ReviewerSessionDetailPage({
                                 border: "1px solid #cbd5e1",
                               }}
                             />
+                            {isSuspicious && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 700, padding: "0.12rem 0.5rem", borderRadius: 4, backgroundColor: "#dc2626", color: "#ffffff" }}>
+                                Suspicious activity
+                              </span>
+                            )}
                             {typeof ev.data.source === "string" && (
                               <span style={{ fontSize: "0.75rem", color: "#475569" }}>
                                 {ev.data.source}
+                                {typeof ev.data.trigger === "string" ? ` · ${ev.data.trigger}` : ""}
                               </span>
                             )}
                             {ev.data.isDarkFrame === true && (
