@@ -2,7 +2,7 @@
 
 import { ClipboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createIntegrityClient, IntegrityClient } from "@/lib/integrity";
+import { CameraStatus, createIntegrityClient, IntegrityClient } from "@/lib/integrity";
 import { remainingMs } from "@/lib/timer";
 
 function formatCountdown(ms: number): string {
@@ -16,6 +16,8 @@ export default function AssessmentPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("initializing");
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
   const [error, setError] = useState("");
@@ -24,6 +26,7 @@ export default function AssessmentPage() {
   codeRef.current = code;
 
   const submittedRef = useRef(false);
+  const startInFlightRef = useRef<Promise<{ token: string; expiresAt: string } | null> | null>(null);
   const clientRef = useRef<IntegrityClient | null>(null);
   const tokenRef = useRef<string | null>(null);
 
@@ -84,19 +87,31 @@ export default function AssessmentPage() {
         }
 
         const candidate = JSON.parse(candidateRaw) as { name: string; email: string };
-        const res = await fetch("/api/sessions/start", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(candidate),
-        });
+        if (!startInFlightRef.current) {
+          startInFlightRef.current = fetch("/api/sessions/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(candidate),
+          }).then(async (res) => {
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.error ?? "Failed to start session.");
+            }
+            return (await res.json()) as { token: string; expiresAt: string };
+          });
+        }
 
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          if (!cancelled) setError(data.error ?? "Failed to start session.");
+        let data: { token: string; expiresAt: string } | null = null;
+        try {
+          data = await startInFlightRef.current;
+        } catch (err) {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : "Failed to start session.");
+          }
           return;
         }
 
-        const data = (await res.json()) as { token: string; expiresAt: string };
+        if (!data) return;
         token = data.token;
         expiresAt = data.expiresAt;
         sessionStorage.setItem("assessment_token", token);
@@ -106,8 +121,11 @@ export default function AssessmentPage() {
       if (cancelled) return;
 
       tokenRef.current = token;
-      const integrity = createIntegrityClient(token);
+      const integrity = createIntegrityClient(token, {
+        onCameraStatus: setCameraStatus,
+      });
       clientRef.current = integrity;
+      setSessionReady(true);
 
       const tick = () => {
         const rem = remainingMs(expiresAt!);
@@ -150,16 +168,45 @@ export default function AssessmentPage() {
         }}
       >
         <h1 style={{ margin: 0, fontSize: "1.5rem" }}>Coding Assessment</h1>
-        <div
-          data-testid="countdown-timer"
-          style={{
-            fontSize: "1.25rem",
-            fontWeight: 700,
-            fontVariantNumeric: "tabular-nums",
-            color: timeLeftMs !== null && timeLeftMs < 60_000 ? "#dc2626" : "#111827",
-          }}
-        >
-          {timeLeftMs === null ? "--:--" : formatCountdown(timeLeftMs)}
+        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+          <span
+            style={{
+              fontSize: "0.8rem",
+              fontWeight: 600,
+              padding: "0.2rem 0.6rem",
+              borderRadius: 9999,
+              backgroundColor:
+                cameraStatus === "live"
+                  ? "#dcfce7"
+                  : cameraStatus === "placeholder"
+                    ? "#f3f4f6"
+                    : "#fef3c7",
+              color:
+                cameraStatus === "live"
+                  ? "#166534"
+                  : cameraStatus === "placeholder"
+                    ? "#4b5563"
+                    : "#92400e",
+            }}
+          >
+            Camera:{" "}
+            {cameraStatus === "live"
+              ? "Live"
+              : cameraStatus === "placeholder"
+                ? "Placeholder"
+                : "Checking..."}
+          </span>
+          <div
+            data-testid="countdown-timer"
+            style={{
+              fontSize: "1.25rem",
+              fontWeight: 700,
+              fontVariantNumeric: "tabular-nums",
+              color: timeLeftMs !== null && timeLeftMs < 60_000 ? "#dc2626" : "#111827",
+            }}
+          >
+            {timeLeftMs === null ? "--:--" : formatCountdown(timeLeftMs)}
+          </div>
         </div>
       </header>
 
@@ -184,7 +231,7 @@ export default function AssessmentPage() {
         value={code}
         onChange={(e) => setCode(e.target.value)}
         onPaste={handlePaste}
-        disabled={expired || submitting}
+        disabled={!sessionReady || expired || submitting}
         placeholder="// Write your solution here..."
         rows={16}
         style={{
@@ -203,16 +250,16 @@ export default function AssessmentPage() {
 
       <button
         type="button"
-        disabled={submitting || expired}
+        disabled={!sessionReady || submitting || expired}
         onClick={() => void performSubmit()}
         style={{
           padding: "0.65rem 1.5rem",
           fontSize: "1rem",
-          backgroundColor: submitting || expired ? "#9ca3af" : "#16a34a",
+          backgroundColor: !sessionReady || submitting || expired ? "#9ca3af" : "#16a34a",
           color: "#ffffff",
           border: "none",
           borderRadius: 4,
-          cursor: submitting || expired ? "not-allowed" : "pointer",
+          cursor: !sessionReady || submitting || expired ? "not-allowed" : "pointer",
         }}
       >
         {submitting ? "Submitting..." : "Submit"}

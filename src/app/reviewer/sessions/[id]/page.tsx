@@ -5,6 +5,7 @@ import Link from "next/link";
 import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 import { StatusBadge } from "@/components/StatusBadge";
+import { computeFaceAlerts } from "@/lib/flags";
 
 interface SessionDetail {
   session: {
@@ -105,6 +106,11 @@ export default function ReviewerSessionDetailPage({
   }
 
   const { session, events, flags, telemetryWarnings } = detail;
+  const faceAlerts = computeFaceAlerts(events);
+  const hasFaceAlerts =
+    faceAlerts.noFaceCount > 0 ||
+    faceAlerts.multipleFaceCount > 0 ||
+    faceAlerts.faceMismatchCount > 0;
 
   return (
     <main style={{ maxWidth: 960, margin: "2.5rem auto", padding: "0 1rem" }}>
@@ -159,7 +165,7 @@ export default function ReviewerSessionDetailPage({
           display: "grid",
           gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
           gap: "0.75rem",
-          marginBottom: "1.5rem",
+          marginBottom: hasFaceAlerts ? "0.75rem" : "1.5rem",
         }}
       >
         {[
@@ -182,6 +188,38 @@ export default function ReviewerSessionDetailPage({
           </div>
         ))}
       </section>
+
+      {hasFaceAlerts && (
+        <section
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: "0.75rem",
+            marginBottom: "1.5rem",
+          }}
+        >
+          {[
+            { label: "No Face Frames", value: faceAlerts.noFaceCount },
+            { label: "Multiple Faces", value: faceAlerts.multipleFaceCount },
+            { label: "Face Mismatches", value: faceAlerts.faceMismatchCount },
+          ].map((item) => (
+            <div
+              key={item.label}
+              style={{
+                border: "1px solid #fecaca",
+                borderRadius: 6,
+                padding: "0.75rem",
+                backgroundColor: "#fef2f2",
+              }}
+            >
+              <div style={{ fontSize: "0.8rem", color: "#991b1b" }}>{item.label}</div>
+              <div style={{ fontSize: "1.25rem", fontWeight: 700, color: "#991b1b" }}>
+                {item.value}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section style={{ marginBottom: "2rem" }}>
         <h2>Submitted Code</h2>
@@ -246,15 +284,103 @@ export default function ReviewerSessionDetailPage({
                       </span>
                     )}
                     {snapshotUrl && (
-                      <img
-                        src={snapshotUrl}
-                        alt="Snapshot preview"
-                        style={{
-                          height: 48,
-                          borderRadius: 4,
-                          border: "1px solid #d1d5db",
-                        }}
-                      />
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                        <img
+                          src={snapshotUrl}
+                          alt="Snapshot preview"
+                          style={{
+                            height: 48,
+                            borderRadius: 4,
+                            border: "1px solid #d1d5db",
+                          }}
+                        />
+                        {typeof ev.data.source === "string" && (
+                          <span style={{ fontSize: "0.75rem", color: "#4b5563" }}>
+                            {ev.data.source}
+                          </span>
+                        )}
+                        {ev.data.isDarkFrame === true && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 600,
+                              padding: "0.1rem 0.45rem",
+                              borderRadius: 4,
+                              backgroundColor: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            Dark frame
+                          </span>
+                        )}
+                        {typeof ev.data.motionScore === "number" && (
+                          <span style={{ fontSize: "0.75rem", color: "#4b5563" }}>
+                            Motion: {ev.data.motionScore}%
+                          </span>
+                        )}
+                        {ev.data.faceCount === 0 && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 600,
+                              padding: "0.1rem 0.45rem",
+                              borderRadius: 4,
+                              backgroundColor: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            No face
+                          </span>
+                        )}
+                        {typeof ev.data.faceCount === "number" && ev.data.faceCount > 1 && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 600,
+                              padding: "0.1rem 0.45rem",
+                              borderRadius: 4,
+                              backgroundColor: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            Multiple faces ({ev.data.faceCount})
+                          </span>
+                        )}
+                        {ev.data.faceMatch === false && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 600,
+                              padding: "0.1rem 0.45rem",
+                              borderRadius: 4,
+                              backgroundColor: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            Face mismatch
+                            {typeof ev.data.faceDistance === "number"
+                              ? ` (${ev.data.faceDistance})`
+                              : ""}
+                          </span>
+                        )}
+                        {ev.data.faceMatch === true && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 600,
+                              padding: "0.1rem 0.45rem",
+                              borderRadius: 4,
+                              backgroundColor: "#dcfce7",
+                              color: "#166534",
+                            }}
+                          >
+                            Face match
+                            {typeof ev.data.faceDistance === "number"
+                              ? ` (${ev.data.faceDistance})`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                   <span style={{ fontSize: "0.8rem", color: "#6b7280", whiteSpace: "nowrap" }}>

@@ -42,3 +42,36 @@ export function computeFlags(events: EventLike[]): FlagSummary {
     flagCount,
   };
 }
+
+export interface FaceAlertSummary {
+  noFaceCount: number;
+  multipleFaceCount: number;
+  faceMismatchCount: number;
+}
+
+/**
+ * Counts face-verification anomalies recorded on snapshot events.
+ */
+export function computeFaceAlerts(events: EventLike[]): FaceAlertSummary {
+  let noFaceCount = 0;
+  let multipleFaceCount = 0;
+  let faceMismatchCount = 0;
+
+  for (const event of events) {
+    if (event.type !== "snapshot") continue;
+    const faceCount = event.data?.faceCount;
+    if (typeof faceCount === "number") {
+      if (faceCount === 0) noFaceCount += 1;
+      else if (faceCount > 1) multipleFaceCount += 1;
+    }
+    if (event.data?.faceMatch === false) {
+      faceMismatchCount += 1;
+    }
+  }
+
+  return {
+    noFaceCount,
+    multipleFaceCount,
+    faceMismatchCount,
+  };
+}

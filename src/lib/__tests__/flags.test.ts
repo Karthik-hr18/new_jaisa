@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeFlags } from "../flags";
+import { computeFaceAlerts, computeFlags } from "../flags";
 
 describe("flags", () => {
   it("returns zero counts for empty events", () => {
@@ -37,6 +37,21 @@ describe("flags", () => {
       largePasteCount: 2,
       snapshotCount: 1,
       flagCount: 3,
+    });
+  });
+
+  it("counts face-verification alerts from snapshot events", () => {
+    const events = [
+      { type: "snapshot", data: { faceCount: 0 } },
+      { type: "snapshot", data: { faceCount: 2 } },
+      { type: "snapshot", data: { faceCount: 1, faceMatch: false, faceDistance: 0.78 } },
+      { type: "snapshot", data: { faceCount: 1, faceMatch: true, faceDistance: 0.31 } },
+      { type: "integrity_blur", data: {} },
+    ];
+    expect(computeFaceAlerts(events)).toEqual({
+      noFaceCount: 1,
+      multipleFaceCount: 1,
+      faceMismatchCount: 1,
     });
   });
 });

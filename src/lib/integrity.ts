@@ -1,4 +1,9 @@
 import { FLUSH_INTERVAL_MS, MAX_EVENTS_PER_BATCH, SNAPSHOT_INTERVAL_MS } from "./constants";
+import {
+  compareFaceDescriptor,
+  detectFacesFromSource,
+  loadStoredReferenceDescriptor,
+} from "./faceVerify";
 
 export interface QueuedEvent {
   type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot";
@@ -6,7 +11,12 @@ export interface QueuedEvent {
   data: Record<string, unknown>;
 }
 
+export type CameraStatus = "initializing" | "live" | "placeholder";
+
 const QUEUE_STORAGE_KEY = "assessment_telemetry_queue";
+const SNAPSHOT_WIDTH = 320;
+const SNAPSHOT_HEIGHT = 180;
+const DARK_FRAME_LUMA_THRESHOLD = 20;
 
 function loadQueue(): QueuedEvent[] {
   if (typeof window === "undefined") return [];
@@ -33,12 +43,41 @@ function saveQueue(queue: QueuedEvent[]): void {
   }
 }
 
+function computeFrameMetrics(
+  ctx: CanvasRenderingContext2D,
+  prevLuma: Uint8Array | null
+): { isDarkFrame: boolean; motionScore: number | null; luma: Uint8Array } {
+  const imageData = ctx.getImageData(0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT).data;
+  const pixelCount = SNAPSHOT_WIDTH * SNAPSHOT_HEIGHT;
+  const luma = new Uint8Array(pixelCount);
+
+  let totalLuma = 0;
+  let diffSum = 0;
+
+  for (let i = 0, p = 0; i < pixelCount; i += 1, p += 4) {
+    const y = Math.round(0.299 * imageData[p] + 0.587 * imageData[p + 1] + 0.114 * imageData[p + 2]);
+    luma[i] = y;
+    totalLuma += y;
+    if (prevLuma) {
+      diffSum += Math.abs(y - prevLuma[i]);
+    }
+  }
+
+  const avgLuma = totalLuma / pixelCount;
+  const isDarkFrame = avgLuma < DARK_FRAME_LUMA_THRESHOLD;
+  const motionScore = prevLuma
+    ? Math.round((diffSum / (pixelCount * 255)) * 1000) / 10
+    : null;
+
+  return { isDarkFrame, motionScore, luma };
+}
+
 export function capturePlaceholderSnapshot(): string | null {
   if (typeof document === "undefined") return null;
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = 320;
-    canvas.height = 180;
+    canvas.width = SNAPSHOT_WIDTH;
+    canvas.height = SNAPSHOT_HEIGHT;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
@@ -62,11 +101,118 @@ export interface IntegrityClient {
   clearQueue: () => void;
 }
 
-export function createIntegrityClient(token: string): IntegrityClient {
+export interface IntegrityClientOptions {
+  onCameraStatus?: (status: CameraStatus) => void;
+}
+
+export function createIntegrityClient(
+  token: string,
+  options: IntegrityClientOptions = {}
+): IntegrityClient {
   let queue: QueuedEvent[] = loadQueue();
   let lastFocusState: "integrity_blur" | "integrity_focus" | null = null;
   let flushing = false;
   let stopped = false;
+
+  let mediaStream: MediaStream | null = null;
+  let videoEl: HTMLVideoElement | null = null;
+  let prevLuma: Uint8Array | null = null;
+
+  options.onCameraStatus?.("initializing");
+
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === "function"
+  ) {
+    navigator.mediaDevices
+      .getUserMedia({ video: { width: SNAPSHOT_WIDTH, height: SNAPSHOT_HEIGHT } })
+      .then((stream) => {
+        if (stopped) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        mediaStream = stream;
+        const video = document.createElement("video");
+        video.srcObject = stream;
+        video.muted = true;
+        video.playsInline = true;
+        void video.play().catch(() => {});
+        videoEl = video;
+        options.onCameraStatus?.("live");
+      })
+      .catch(() => {
+        if (!stopped) {
+          options.onCameraStatus?.("placeholder");
+        }
+      });
+  } else {
+    options.onCameraStatus?.("placeholder");
+  }
+
+  const captureSnapshot = async (): Promise<QueuedEvent | null> => {
+    if (typeof document === "undefined") return null;
+
+    if (videoEl && videoEl.readyState >= 2) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = SNAPSHOT_WIDTH;
+        canvas.height = SNAPSHOT_HEIGHT;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(videoEl, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+          const { isDarkFrame, motionScore, luma } = computeFrameMetrics(ctx, prevLuma);
+          prevLuma = luma;
+
+          // Run face detection & optional same-person comparison before overlaying text
+          let faceFields: Record<string, unknown> = {};
+          const detection = await detectFacesFromSource(canvas);
+          if (detection) {
+            faceFields = { faceCount: detection.faceCount };
+            const refDescriptor = loadStoredReferenceDescriptor();
+            if (detection.faceCount === 1 && detection.descriptor && refDescriptor) {
+              const comparison = compareFaceDescriptor(refDescriptor, detection.descriptor);
+              faceFields.faceMatch = comparison.faceMatch;
+              faceFields.faceDistance = comparison.faceDistance;
+            }
+          }
+
+          // Overlay subtle timestamp for audit traceability
+          ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+          ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "11px monospace";
+          ctx.fillText(new Date().toISOString(), 8, SNAPSHOT_HEIGHT - 8);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
+          return {
+            type: "snapshot",
+            clientTime: new Date().toISOString(),
+            data: {
+              dataUrl,
+              source: "webcam",
+              isDarkFrame,
+              ...(motionScore !== null ? { motionScore } : {}),
+              ...faceFields,
+            },
+          };
+        }
+      } catch {
+        // Fall through to placeholder snapshot
+      }
+    }
+
+    const fallbackUrl = capturePlaceholderSnapshot();
+    if (!fallbackUrl) return null;
+    return {
+      type: "snapshot",
+      clientTime: new Date().toISOString(),
+      data: {
+        dataUrl: fallbackUrl,
+        source: "placeholder",
+      },
+    };
+  };
 
   const enqueue = (event: QueuedEvent) => {
     if (stopped) return;
@@ -147,14 +293,9 @@ export function createIntegrityClient(token: string): IntegrityClient {
   }, FLUSH_INTERVAL_MS);
 
   const snapshotTimer = window.setInterval(() => {
-    const dataUrl = capturePlaceholderSnapshot();
-    if (dataUrl) {
-      enqueue({
-        type: "snapshot",
-        clientTime: new Date().toISOString(),
-        data: { dataUrl },
-      });
-    }
+    void captureSnapshot().then((snap) => {
+      if (snap) enqueue(snap);
+    });
   }, SNAPSHOT_INTERVAL_MS);
 
   return {
@@ -179,6 +320,14 @@ export function createIntegrityClient(token: string): IntegrityClient {
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
       window.removeEventListener("pagehide", onPageHide);
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      if (videoEl) {
+        videoEl.srcObject = null;
+        videoEl = null;
+      }
     },
   };
 }
