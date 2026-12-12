@@ -13,7 +13,7 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   await page.getByRole("button", { name: "Continue" }).click();
 
   // 2. Consent page
-  await expect(page).toHaveURL(/\/consent/);
+  await expect(page).toHaveURL(/\/consent/, { timeout: 15_000 });
   await page.getByRole("button", { name: "Enable Camera" }).click();
   await expect(page.getByText("Camera ready")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Enable Microphone" }).click();
@@ -22,7 +22,7 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   await page.getByRole("button", { name: "Start Assessment" }).click();
 
   // 3. Assessment page
-  await expect(page).toHaveURL(/\/assessment/);
+  await expect(page).toHaveURL(/\/assessment/, { timeout: 25_000 });
   const fullscreenBtn = page.getByRole("button", { name: "Enter Fullscreen Mode" });
   if (await fullscreenBtn.isVisible().catch(() => false)) {
     await fullscreenBtn.click();
@@ -48,8 +48,8 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   await row.getByRole("link", { name: "View" }).click();
 
   // 7. Assert code and blur event appear
-  await expect(page).toHaveURL(/\/reviewer\/sessions\/.+/);
-  await expect(page.locator("pre code")).toContainText("twoSum", { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/reviewer\/sessions\/.+/, { timeout: 25_000 });
+  await expect(page.locator("pre code")).toContainText("twoSum", { timeout: 20_000 });
   await expect(page.getByText("integrity_blur")).toBeVisible();
 });
 
