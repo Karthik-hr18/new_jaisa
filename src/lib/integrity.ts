@@ -1,4 +1,9 @@
-import { FLUSH_INTERVAL_MS, MAX_EVENTS_PER_BATCH, SNAPSHOT_INTERVAL_MS } from "@/domain/constants";
+import {
+  FLUSH_INTERVAL_MS,
+  MAX_EVENTS_PER_BATCH,
+  PASTE_CHAR_FLAG_THRESHOLD,
+  SNAPSHOT_INTERVAL_MS,
+} from "@/domain/constants";
 import {
   compareFaceDescriptor,
   detectFacesFromSource,
@@ -114,6 +119,7 @@ export interface IntegrityClient {
 
 export interface IntegrityClientOptions {
   onCameraStatus?: (status: CameraStatus) => void;
+  onNotice?: (message: string) => void;
 }
 
 export function createIntegrityClient(
@@ -379,12 +385,14 @@ export function createIntegrityClient(
 
   const onVisibilityChange = () => {
     const nextType = document.hidden ? "integrity_blur" : "integrity_focus";
+    const wasBlur = lastFocusState === "integrity_blur";
     enqueue({
       type: nextType,
       clientTime: new Date().toISOString(),
       data: { source: "visibilitychange" },
     });
-    if (nextType === "integrity_blur") {
+    if (nextType === "integrity_blur" && !wasBlur) {
+      options.onNotice?.("Tab switch detected — logged for review.");
       triggerEventSnapshot("tab_switch");
     }
   };
@@ -397,6 +405,7 @@ export function createIntegrityClient(
       data: { source: "blur" },
     });
     if (!wasBlur) {
+      options.onNotice?.("Window focus lost — logged for review.");
       triggerEventSnapshot("tab_switch");
     }
   };
@@ -469,6 +478,9 @@ export function createIntegrityClient(
         clientTime: new Date().toISOString(),
         data: { charCount: text.length },
       });
+      if (text.length > PASTE_CHAR_FLAG_THRESHOLD) {
+        options.onNotice?.(`Large paste detected (${text.length} chars) — logged for review.`);
+      }
     },
     recordFullscreenExit() {
       enqueue({
@@ -476,6 +488,7 @@ export function createIntegrityClient(
         clientTime: new Date().toISOString(),
         data: { source: "fullscreenchange" },
       });
+      options.onNotice?.("Fullscreen exit detected — logged for review.");
       void flush(false);
     },
     retryCamera: startCamera,

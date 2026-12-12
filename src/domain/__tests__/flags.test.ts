@@ -5,6 +5,7 @@ import {
   countCameraRevoked,
   countFullscreenExits,
   countProhibitedObjectFrames,
+  getFlagReasons,
 } from "../flags";
 
 describe("flags", () => {
@@ -101,5 +102,10 @@ describe("flags", () => {
     ];
     expect(computeFlags(overThreshold).flagCount).toBe(4);
     expect(countFullscreenExits(overThreshold)).toBe(4);
+    expect(getFlagReasons(overThreshold)).toEqual([
+      "fullscreen > 3 (4)",
+      "multiple faces (2)",
+      "no face > 3 (4)",
+    ]);
   });
 });

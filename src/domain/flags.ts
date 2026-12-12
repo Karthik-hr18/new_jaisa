@@ -64,6 +64,46 @@ export function computeFlags(events: EventLike[]): FlagSummary {
 }
 
 /**
+ * Returns human-readable reasons why a session was flagged.
+ */
+export function getFlagReasons(events: EventLike[]): string[] {
+  let blurCount = 0;
+  let largePasteCount = 0;
+  let fullscreenExitCount = 0;
+  let noFaceCount = 0;
+  let multipleFaceCount = 0;
+
+  for (const event of events) {
+    if (event.type === "integrity_blur") {
+      blurCount += 1;
+    } else if (event.type === "fullscreen_exit") {
+      fullscreenExitCount += 1;
+    } else if (event.type === "clipboard_paste") {
+      const charCount = event.data?.charCount;
+      if (typeof charCount === "number" && charCount > PASTE_CHAR_FLAG_THRESHOLD) {
+        largePasteCount += 1;
+      }
+    } else if (event.type === "snapshot") {
+      const faceCount = event.data?.faceCount;
+      if (typeof faceCount === "number") {
+        if (faceCount === 0) noFaceCount += 1;
+        else if (faceCount > 1) multipleFaceCount += 1;
+      }
+    }
+  }
+
+  const reasons: string[] = [];
+  if (blurCount > BLUR_FLAG_THRESHOLD) reasons.push(`blur > ${BLUR_FLAG_THRESHOLD} (${blurCount})`);
+  if (largePasteCount > 0) reasons.push(`large paste (${largePasteCount})`);
+  if (fullscreenExitCount > FULLSCREEN_EXIT_FLAG_THRESHOLD) {
+    reasons.push(`fullscreen > ${FULLSCREEN_EXIT_FLAG_THRESHOLD} (${fullscreenExitCount})`);
+  }
+  if (multipleFaceCount > 0) reasons.push(`multiple faces (${multipleFaceCount})`);
+  if (noFaceCount > NO_FACE_FLAG_THRESHOLD) reasons.push(`no face > ${NO_FACE_FLAG_THRESHOLD} (${noFaceCount})`);
+  return reasons;
+}
+
+/**
  * Counts fullscreen_exit events recorded during a session.
  */
 export function countFullscreenExits(events: EventLike[]): number {

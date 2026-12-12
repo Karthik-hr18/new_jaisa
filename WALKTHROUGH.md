@@ -78,29 +78,31 @@ Sample API response:
 
 ## 5. Reviewer Roster (`/reviewer/sessions`)
 
-Lists all candidate attempts sorted newest first:
+Includes a 4-card KPI summary strip (`Total Attempts`, `Submitted`, `In-Progress`, `Flagged Sessions`), **search by candidate name/email**, and **status filter pills** (`All`, `In-Progress`, `Submitted`, `Expired`, `Flagged`).
 
 | Column | Purpose |
 |---|---|
 | **Candidate** | Full name |
 | **Email** | Candidate email |
 | **Status** | Pill badge: `In-Progress`, `Submitted`, or `Expired` (overdue `in_progress` auto-shows as `Expired`) |
-| **Flags** | Highlighted in red when `> 0` (`(blurCount > 3 ? 1 : 0) + largePasteCount`) |
+| **Flags** | Pill badge with hover tooltip listing exact reasons (`blur > 3`, `large paste`, `fullscreen > 3`, `multiple faces`, `no face > 3`) |
 | **Started** | Localized start timestamp |
-| **Detail** | Link to `/reviewer/sessions/[id]` |
+| **Report** | **View** link to `/reviewer/sessions/[id]` |
 
 ---
 
 ## 6. Reviewer Audit Detail (`/reviewer/sessions/[id]`)
 
-- **Header:** Candidate identity, status badge, and `Late submission` label if applicable.
+- **Header & Candidate Photo Slot:** Candidate identity, status badge, `Late submission` label if applicable, and dedicated **Candidate Photo** card showing the baseline onboarding photo.
 - **Telemetry Warning Banner:** Shown whenever corrupt DB event documents were skipped (`telemetryWarnings > 0`).
-- **Summary Cards:**
-  - Row 1: `Total Flags`, `Blur Events`, `Large Pastes (>100)`, `Snapshots`.
-  - Row 2 (shown when any anomaly exists): `Camera Lost`, `No Face Frames`, `Multiple Faces`, `Face Mismatches`.
-- **Submitted Code:** `<pre><code>` formatted with `highlight.js`.
+- **Flag Breakdown & Summary Cards:**
+  - Inline **`Flagged for:`** banner listing exact trigger reasons when `flagCount > 0`.
+  - Row 1: `Total Flags`, `Blur Events`, `Fullscreen Exits`, `Large Pastes (>100)`, `Snapshots`.
+  - Row 2 (shown when any anomaly exists): `Camera Lost`, `No Face Frames`, `Multiple Faces`, `Face Mismatches`, `Prohibited Objects`.
+- **Submitted Code:** Dark-theme `<pre><code>` formatted with `highlight.js` (`github-dark.css`).
 - **Chronological Telemetry Timeline:**
-  - Color-coded badges for `integrity_blur`, `integrity_focus`, `clipboard_paste` (`X chars`), `snapshot` (`next/image` preview + `source` + `Dark frame` / `Motion: X%` / `No face` / `Multiple faces` / `Face match` / `Face mismatch`), and `camera_revoked`.
+  - Color-coded badges for `integrity_blur`, `integrity_focus`, `fullscreen_exit`, `clipboard_paste` (`X chars`), `snapshot` (`next/image` preview + `source · trigger` + `Suspicious activity` / `Dark frame` / `Motion: X%` / `No face` / `Multiple faces` / `Face match/mismatch (% similarity)` / `Detected: cell phone, ...`), and `camera_revoked`.
+  - Suspicious snapshots highlight with a red border and tinted row background.
   - Empty state displays `"No telemetry data"`.
 
 ---
@@ -108,7 +110,7 @@ Lists all candidate attempts sorted newest first:
 ## Verification Summary
 
 ```powershell
-npx vitest run       # 4/4 test files, 17/17 tests passed
+npx vitest run       # 4/4 test files, 19/19 tests passed
 npx tsc --noEmit     # 0 errors
 npm run lint         # No ESLint warnings or errors
 npx playwright test  # 2/2 E2E tests passed (with Chromium fake camera flags)

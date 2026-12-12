@@ -12,12 +12,17 @@ interface SessionRow {
   };
   status: string;
   flagCount: number;
+  flagReasons?: string[];
   startedAt: string;
   submittedAt: string | null;
 }
 
+type StatusFilter = "all" | "in_progress" | "submitted" | "expired" | "flagged";
+
 export default function ReviewerSessionsPage() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -51,6 +56,18 @@ export default function ReviewerSessionsPage() {
   const submittedCount = sessions.filter((s) => s.status === "submitted").length;
   const inProgressCount = sessions.filter((s) => s.status === "in_progress").length;
   const flaggedSessionsCount = sessions.filter((s) => s.flagCount > 0).length;
+
+  const query = searchQuery.trim().toLowerCase();
+  const filteredSessions = sessions.filter((s) => {
+    const matchesQuery =
+      !query ||
+      s.candidate.name.toLowerCase().includes(query) ||
+      s.candidate.email.toLowerCase().includes(query);
+    if (!matchesQuery) return false;
+    if (statusFilter === "flagged") return s.flagCount > 0;
+    if (statusFilter === "all") return true;
+    return s.status === statusFilter;
+  });
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
@@ -152,6 +169,60 @@ export default function ReviewerSessionsPage() {
           ))}
         </section>
 
+        {/* Search & Filter Bar */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            marginBottom: "1rem",
+          }}
+        >
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by candidate name or email..."
+            aria-label="Search candidates"
+            className="input-field"
+            style={{ maxWidth: 320, padding: "0.55rem 0.85rem", fontSize: "0.88rem" }}
+          />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "in_progress", label: "In-Progress" },
+                { id: "submitted", label: "Submitted" },
+                { id: "expired", label: "Expired" },
+                { id: "flagged", label: "Flagged" },
+              ] as const
+            ).map((opt) => {
+              const active = statusFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.id)}
+                  style={{
+                    padding: "0.4rem 0.8rem",
+                    fontSize: "0.8rem",
+                    fontWeight: 600,
+                    borderRadius: 9999,
+                    cursor: "pointer",
+                    border: active ? "1px solid #2563eb" : "1px solid #cbd5e1",
+                    backgroundColor: active ? "#2563eb" : "#ffffff",
+                    color: active ? "#ffffff" : "#475569",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Sessions Table Card */}
         <div
           style={{
@@ -162,15 +233,19 @@ export default function ReviewerSessionsPage() {
             boxShadow: "0 4px 16px -8px rgba(15, 23, 42, 0.1)",
           }}
         >
-          <div style={{ padding: loading || error || sessions.length === 0 ? "2rem" : 0 }}>
+          <div style={{ padding: loading || error || filteredSessions.length === 0 ? "2rem" : 0 }}>
             {loading && <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading sessions...</p>}
             {error && <p style={{ margin: 0, color: "var(--danger)" }}>{error}</p>}
 
-            {!loading && !error && sessions.length === 0 && (
-              <p style={{ margin: 0, color: "var(--text-subtle)" }}>No assessment sessions found.</p>
+            {!loading && !error && filteredSessions.length === 0 && (
+              <p style={{ margin: 0, color: "var(--text-subtle)" }}>
+                {sessions.length === 0
+                  ? "No assessment sessions found."
+                  : "No sessions match your search or filter."}
+              </p>
             )}
 
-            {!loading && !error && sessions.length > 0 && (
+            {!loading && !error && filteredSessions.length > 0 && (
               <div style={{ overflowX: "auto" }}>
                 <table className="data-table">
                   <thead>
@@ -184,7 +259,7 @@ export default function ReviewerSessionsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sessions.map((s) => (
+                    {filteredSessions.map((s) => (
                       <tr key={s.id}>
                         <td style={{ fontWeight: 600, color: "#0f172a" }}>{s.candidate.name}</td>
                         <td style={{ color: "#475569" }}>{s.candidate.email}</td>
@@ -193,6 +268,11 @@ export default function ReviewerSessionsPage() {
                         </td>
                         <td>
                           <span
+                            title={
+                              s.flagReasons && s.flagReasons.length > 0
+                                ? `Flagged for: ${s.flagReasons.join(", ")}`
+                                : "No flags"
+                            }
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
@@ -202,6 +282,7 @@ export default function ReviewerSessionsPage() {
                               borderRadius: 9999,
                               fontSize: "0.8rem",
                               fontWeight: 700,
+                              cursor: s.flagCount > 0 ? "help" : "default",
                               backgroundColor: s.flagCount > 0 ? "#fee2e2" : "#f1f5f9",
                               color: s.flagCount > 0 ? "#991b1b" : "#475569",
                             }}

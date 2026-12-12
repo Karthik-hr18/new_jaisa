@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { computeFlags } from "@/domain/flags";
+import { computeFlags, getFlagReasons } from "@/domain/flags";
 import { getCollections } from "@/server/db";
 import { getEffectiveStatus, sanitizeEventDocs } from "@/server/reviewer";
 import type { ControllerResult } from "./sessionsController";
@@ -23,12 +23,14 @@ export async function listSessions(): Promise<ControllerResult> {
     const rawList = eventsBySession.get(id) ?? [];
     const { events: validEvents } = sanitizeEventDocs(rawList);
     const { flagCount } = computeFlags(validEvents);
+    const flagReasons = getFlagReasons(validEvents);
 
     return {
       id,
       candidate: session.candidate,
       status: getEffectiveStatus(session, now),
       flagCount,
+      flagReasons,
       startedAt: session.startedAt.toISOString(),
       submittedAt: session.submittedAt ? session.submittedAt.toISOString() : null,
     };
@@ -62,6 +64,7 @@ export async function getSessionDetail(input: {
     rawEvents as unknown as Array<Record<string, unknown>>
   );
   const flags = computeFlags(validEvents);
+  const flagReasons = getFlagReasons(validEvents);
 
   return {
     status: 200,
@@ -79,6 +82,7 @@ export async function getSessionDetail(input: {
       },
       events: validEvents,
       flags,
+      flagReasons,
       telemetryWarnings,
     },
   };

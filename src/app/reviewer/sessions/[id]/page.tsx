@@ -39,6 +39,7 @@ interface SessionDetail {
     snapshotCount: number;
     flagCount: number;
   };
+  flagReasons?: string[];
   telemetryWarnings: number;
 }
 
@@ -179,7 +180,7 @@ export default function ReviewerSessionDetailPage({
     );
   }
 
-  const { session, events, flags, telemetryWarnings } = detail;
+  const { session, events, flags, flagReasons = [], telemetryWarnings } = detail;
   const faceAlerts = computeFaceAlerts(events);
   const cameraRevokedCount = countCameraRevoked(events);
   const fullscreenExitCount = countFullscreenExits(events);
@@ -314,6 +315,21 @@ export default function ReviewerSessionDetailPage({
         )}
 
         {/* Integrity Metrics Grid */}
+        {flagReasons.length > 0 && (
+          <div
+            style={{
+              backgroundColor: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#991b1b",
+              padding: "0.6rem 1rem",
+              borderRadius: 8,
+              marginBottom: "0.75rem",
+              fontSize: "0.86rem",
+            }}
+          >
+            <strong>Flagged for:</strong> {flagReasons.join(" · ")}
+          </div>
+        )}
         <section
           style={{
             display: "grid",
