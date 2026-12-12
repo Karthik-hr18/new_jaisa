@@ -1,7 +1,7 @@
 import type { ObjectDetection } from "@tensorflow-models/coco-ssd";
 
 const PROHIBITED_CLASSES = new Set(["cell phone", "laptop", "book", "remote"]);
-const MIN_CONFIDENCE = 0.35;
+const MIN_CONFIDENCE = 0.3;
 
 let modelPromise: Promise<ObjectDetection | null> | null = null;
 
@@ -11,10 +11,16 @@ export async function loadObjectModel(): Promise<ObjectDetection | null> {
     modelPromise = (async () => {
       try {
         const tf = await import("@tensorflow/tfjs");
+        try {
+          await tf.setBackend("webgl");
+        } catch {
+          await tf.setBackend("cpu");
+        }
         await tf.ready();
         const cocoSsd = await import("@tensorflow-models/coco-ssd");
         return await cocoSsd.load({ base: "lite_mobilenet_v2" });
-      } catch {
+      } catch (err) {
+        console.warn("[objectDetect] Failed to load coco-ssd model:", err);
         modelPromise = null;
         return null;
       }
@@ -42,7 +48,8 @@ export async function detectProhibitedObjects(
       }
     }
     return Array.from(found);
-  } catch {
+  } catch (err) {
+    console.warn("[objectDetect] Detection failed:", err);
     return [];
   }
 }
