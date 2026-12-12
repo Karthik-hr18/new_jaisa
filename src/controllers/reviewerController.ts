@@ -75,6 +75,7 @@ export async function getSessionDetail(input: {
         submittedAt: session.submittedAt ? session.submittedAt.toISOString() : null,
         code: session.code,
         late: session.late,
+        referencePhoto: session.referencePhoto ?? null,
       },
       events: validEvents,
       flags,

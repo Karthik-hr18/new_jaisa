@@ -7,6 +7,7 @@ import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 import { StatusBadge } from "@/components/StatusBadge";
 import { computeFaceAlerts, countCameraRevoked } from "@/domain/flags";
+import { distanceToSimilarityPercent } from "@/lib/faceVerify";
 
 interface SessionDetail {
   session: {
@@ -18,6 +19,7 @@ interface SessionDetail {
     submittedAt: string | null;
     code: string;
     late: boolean;
+    referencePhoto?: string | null;
   };
   events: Array<{
     id: string;
@@ -150,6 +152,48 @@ export default function ReviewerSessionDetailPage({
           )}
         </div>
       </header>
+
+      <section
+        className="card-subtle"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "1rem",
+          marginBottom: "1.25rem",
+        }}
+      >
+        <div>
+          <h2 style={{ margin: "0 0 0.25rem", fontSize: "1rem" }}>Candidate Photo</h2>
+          <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-subtle)" }}>
+            Baseline photo captured during onboarding / camera check.
+          </p>
+        </div>
+        {session.referencePhoto ? (
+          <Image
+            src={session.referencePhoto}
+            alt="Candidate reference photo"
+            width={160}
+            height={90}
+            unoptimized
+            style={{
+              marginLeft: "auto",
+              borderRadius: 8,
+              border: "1px solid var(--border-strong)",
+              backgroundColor: "#0f172a",
+            }}
+          />
+        ) : (
+          <span
+            style={{
+              marginLeft: "auto",
+              fontSize: "0.85rem",
+              color: "var(--text-subtle)",
+            }}
+          >
+            No reference photo captured
+          </span>
+        )}
+      </section>
 
       {telemetryWarnings > 0 && (
         <div
@@ -371,7 +415,7 @@ export default function ReviewerSessionDetailPage({
                           >
                             Face mismatch
                             {typeof ev.data.faceDistance === "number"
-                              ? ` (${ev.data.faceDistance})`
+                              ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
                               : ""}
                           </span>
                         )}
@@ -388,7 +432,7 @@ export default function ReviewerSessionDetailPage({
                           >
                             Face match
                             {typeof ev.data.faceDistance === "number"
-                              ? ` (${ev.data.faceDistance})`
+                              ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
                               : ""}
                           </span>
                         )}

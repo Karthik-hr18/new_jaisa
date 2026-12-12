@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { detectFacesFromSource, saveStoredReferenceDescriptor } from "@/lib/faceVerify";
+import {
+  detectFacesFromSource,
+  saveStoredReferenceDescriptor,
+  saveStoredReferencePhoto,
+} from "@/lib/faceVerify";
 
 type FaceSetupState =
   | "idle"
@@ -62,6 +66,24 @@ export default function ConsentPage() {
   const captureReferenceFace = async () => {
     if (!videoRef.current) return;
     setFaceState("checking");
+
+    // Capture a baseline JPEG photo (<100KB) for the reviewer's Candidate Photo slot
+    try {
+      const video = videoRef.current;
+      if (video.readyState >= 2) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 180;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, 320, 180);
+          saveStoredReferencePhoto(canvas.toDataURL("image/jpeg", 0.6));
+        }
+      }
+    } catch {
+      // Non-fatal; continue to face detection
+    }
+
     const detection = await detectFacesFromSource(videoRef.current);
     if (!detection) {
       setFaceState("unavailable");

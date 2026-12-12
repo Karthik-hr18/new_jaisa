@@ -3,6 +3,7 @@
 import { ClipboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CameraStatus, createIntegrityClient, IntegrityClient } from "@/lib/integrity";
+import { loadStoredReferencePhoto } from "@/lib/faceVerify";
 import { remainingMs } from "@/domain/timer";
 
 function formatCountdown(ms: number): string {
@@ -89,6 +90,7 @@ export default function AssessmentPage() {
       );
       sessionStorage.removeItem("assessment_token");
       sessionStorage.removeItem("assessment_expiresAt");
+      sessionStorage.removeItem("assessment_face_photo");
       router.push("/submitted");
     } catch {
       setError("Network error while submitting. Please try again.");
@@ -118,11 +120,15 @@ export default function AssessmentPage() {
 
       if (!token || !expiresAt) {
         const candidate = JSON.parse(candidateRaw) as { name: string; email: string };
+        const referencePhoto = loadStoredReferencePhoto();
         if (!startInFlightRef.current) {
           startInFlightRef.current = fetch("/api/sessions/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(candidate),
+            body: JSON.stringify({
+              ...candidate,
+              ...(referencePhoto ? { referencePhoto } : {}),
+            }),
           }).then(async (res) => {
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));

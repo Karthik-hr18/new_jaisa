@@ -17,6 +17,7 @@ export interface SessionDoc {
   submittedAt: Date | null;
   code: string;
   late: boolean;
+  referencePhoto?: string | null;
 }
 
 export interface EventDoc {

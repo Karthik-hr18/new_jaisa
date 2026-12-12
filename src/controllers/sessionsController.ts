@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { DURATION_MS, GRACE_MS, MAX_EVENTS_PER_BATCH } from "@/domain/constants";
+import { DURATION_MS, GRACE_MS, MAX_EVENTS_PER_BATCH, MAX_SNAPSHOT_BYTES } from "@/domain/constants";
 import { validateEvent } from "@/domain/telemetry";
 import { isLate } from "@/domain/timer";
 import { EventDoc, getCollections } from "@/server/db";
@@ -17,7 +17,7 @@ export async function startSession(body: unknown): Promise<ControllerResult> {
     return { status: 400, body: { error: "Request body must be an object" } };
   }
 
-  const { name, email } = body as Record<string, unknown>;
+  const { name, email, referencePhoto } = body as Record<string, unknown>;
   const trimmedName = typeof name === "string" ? name.trim() : "";
   const trimmedEmail = typeof email === "string" ? email.trim() : "";
 
@@ -26,6 +26,14 @@ export async function startSession(body: unknown): Promise<ControllerResult> {
       status: 400,
       body: { error: "Both non-empty name and valid email are required" },
     };
+  }
+
+  let validReferencePhoto: string | null = null;
+  if (typeof referencePhoto === "string" && referencePhoto.startsWith("data:image/jpeg")) {
+    const byteLength = new TextEncoder().encode(referencePhoto).length;
+    if (byteLength <= MAX_SNAPSHOT_BYTES) {
+      validReferencePhoto = referencePhoto;
+    }
   }
 
   const token = crypto.randomUUID();
@@ -45,6 +53,7 @@ export async function startSession(body: unknown): Promise<ControllerResult> {
     submittedAt: null,
     code: "",
     late: false,
+    referencePhoto: validReferencePhoto,
   });
 
   return {
