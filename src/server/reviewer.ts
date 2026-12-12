@@ -1,7 +1,8 @@
-import { GRACE_MS } from "./constants";
+import "server-only";
+import { GRACE_MS } from "@/domain/constants";
+import { validateEvent } from "@/domain/telemetry";
+import { isLate } from "@/domain/timer";
 import { SessionDoc } from "./db";
-import { validateEvent } from "./telemetry";
-import { isLate } from "./timer";
 
 export interface SanitizedEvent {
   id: string;

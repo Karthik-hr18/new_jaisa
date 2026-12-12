@@ -8,8 +8,8 @@ import { POST as eventsRoute } from "@/app/api/sessions/events/route";
 import { POST as submitRoute } from "@/app/api/sessions/submit/route";
 import { GET as listSessionsRoute } from "@/app/api/reviewer/sessions/route";
 import { GET as sessionDetailRoute } from "@/app/api/reviewer/sessions/[id]/route";
-import { GRACE_MS } from "@/lib/constants";
-import { closeDb, getCollections } from "@/lib/db";
+import { GRACE_MS } from "@/domain/constants";
+import { closeDb, getCollections } from "@/server/db";
 
 function loadEnvLocal() {
   if (process.env.MONGODB_URI) return;

@@ -1,23 +1,20 @@
 import crypto from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
-import { DURATION_MS, GRACE_MS, MAX_EVENTS_PER_BATCH } from "@/lib/constants";
-import { EventDoc, getCollections } from "@/lib/db";
-import { extractBearerToken } from "@/lib/request";
-import { validateEvent } from "@/lib/telemetry";
-import { isLate } from "@/lib/timer";
+import { DURATION_MS, GRACE_MS, MAX_EVENTS_PER_BATCH } from "@/domain/constants";
+import { validateEvent } from "@/domain/telemetry";
+import { isLate } from "@/domain/timer";
+import { EventDoc, getCollections } from "@/server/db";
+import { extractBearerToken } from "@/server/request";
+
+export interface ControllerResult {
+  status: number;
+  body: Record<string, unknown>;
+}
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function startSession(req: NextRequest): Promise<NextResponse> {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-
+export async function startSession(body: unknown): Promise<ControllerResult> {
   if (typeof body !== "object" || body === null) {
-    return NextResponse.json({ error: "Request body must be an object" }, { status: 400 });
+    return { status: 400, body: { error: "Request body must be an object" } };
   }
 
   const { name, email } = body as Record<string, unknown>;
@@ -25,10 +22,10 @@ export async function startSession(req: NextRequest): Promise<NextResponse> {
   const trimmedEmail = typeof email === "string" ? email.trim() : "";
 
   if (!trimmedName || !trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
-    return NextResponse.json(
-      { error: "Both non-empty name and valid email are required" },
-      { status: 400 }
-    );
+    return {
+      status: 400,
+      body: { error: "Both non-empty name and valid email are required" },
+    };
   }
 
   const token = crypto.randomUUID();
@@ -50,42 +47,41 @@ export async function startSession(req: NextRequest): Promise<NextResponse> {
     late: false,
   });
 
-  return NextResponse.json({ token, expiresAt: expiresAt.toISOString() }, { status: 201 });
+  return {
+    status: 201,
+    body: { token, expiresAt: expiresAt.toISOString() },
+  };
 }
 
-export async function ingestEvents(req: NextRequest): Promise<NextResponse> {
-  const token = extractBearerToken(req);
+export async function ingestEvents(input: {
+  authHeader: string | null;
+  body: unknown;
+}): Promise<ControllerResult> {
+  const token = extractBearerToken(input.authHeader);
   if (!token) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return { status: 401, body: { error: "Unauthorized" } };
   }
 
   const { sessions, events } = await getCollections();
   const session = await sessions.findOne({ token });
   if (!session || !session._id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return { status: 401, body: { error: "Unauthorized" } };
   }
 
   if (session.status !== "in_progress") {
-    return NextResponse.json({ error: "Session is not in_progress" }, { status: 409 });
+    return { status: 409, body: { error: "Session is not in_progress" } };
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-
-  const rawEvents = (body as { events?: unknown })?.events;
+  const rawEvents = (input.body as { events?: unknown } | null)?.events;
   if (!Array.isArray(rawEvents)) {
-    return NextResponse.json({ error: "events must be an array" }, { status: 400 });
+    return { status: 400, body: { error: "events must be an array" } };
   }
 
   if (rawEvents.length > MAX_EVENTS_PER_BATCH) {
-    return NextResponse.json(
-      { error: `Maximum ${MAX_EVENTS_PER_BATCH} events allowed per batch` },
-      { status: 400 }
-    );
+    return {
+      status: 400,
+      body: { error: `Maximum ${MAX_EVENTS_PER_BATCH} events allowed per batch` },
+    };
   }
 
   const serverTime = new Date();
@@ -111,35 +107,34 @@ export async function ingestEvents(req: NextRequest): Promise<NextResponse> {
     await events.insertMany(docsToInsert);
   }
 
-  return NextResponse.json({ accepted: docsToInsert.length, dropped }, { status: 200 });
+  return {
+    status: 200,
+    body: { accepted: docsToInsert.length, dropped },
+  };
 }
 
-export async function submitSession(req: NextRequest): Promise<NextResponse> {
-  const token = extractBearerToken(req);
+export async function submitSession(input: {
+  authHeader: string | null;
+  body: unknown;
+}): Promise<ControllerResult> {
+  const token = extractBearerToken(input.authHeader);
   if (!token) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return { status: 401, body: { error: "Unauthorized" } };
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-
-  const code = (body as { code?: unknown })?.code;
+  const code = (input.body as { code?: unknown } | null)?.code;
   if (typeof code !== "string") {
-    return NextResponse.json({ error: "code must be a string" }, { status: 400 });
+    return { status: 400, body: { error: "code must be a string" } };
   }
 
   const { sessions } = await getCollections();
   const existing = await sessions.findOne({ token });
   if (!existing) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return { status: 401, body: { error: "Unauthorized" } };
   }
 
   if (existing.status !== "in_progress") {
-    return NextResponse.json({ error: "Session already finalized" }, { status: 409 });
+    return { status: 409, body: { error: "Session already finalized" } };
   }
 
   const now = new Date();
@@ -160,8 +155,11 @@ export async function submitSession(req: NextRequest): Promise<NextResponse> {
   );
 
   if (!updated) {
-    return NextResponse.json({ error: "Session already finalized" }, { status: 409 });
+    return { status: 409, body: { error: "Session already finalized" } };
   }
 
-  return NextResponse.json({ status: updated.status, late: updated.late }, { status: 200 });
+  return {
+    status: 200,
+    body: { status: updated.status, late: updated.late },
+  };
 }

@@ -6,7 +6,7 @@ import Link from "next/link";
 import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 import { StatusBadge } from "@/components/StatusBadge";
-import { computeFaceAlerts } from "@/lib/flags";
+import { computeFaceAlerts } from "@/domain/flags";
 
 interface SessionDetail {
   session: {

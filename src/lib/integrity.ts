@@ -1,4 +1,4 @@
-import { FLUSH_INTERVAL_MS, MAX_EVENTS_PER_BATCH, SNAPSHOT_INTERVAL_MS } from "./constants";
+import { FLUSH_INTERVAL_MS, MAX_EVENTS_PER_BATCH, SNAPSHOT_INTERVAL_MS } from "@/domain/constants";
 import {
   compareFaceDescriptor,
   detectFacesFromSource,

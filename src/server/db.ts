@@ -1,5 +1,6 @@
+import "server-only";
 import { Collection, Db, MongoClient, ObjectId } from "mongodb";
-import { EventType } from "./constants";
+import { EventType } from "@/domain/constants";
 
 export type SessionStatus = "in_progress" | "submitted" | "expired";
 

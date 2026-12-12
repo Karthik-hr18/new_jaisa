@@ -3,7 +3,7 @@
 import { ClipboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CameraStatus, createIntegrityClient, IntegrityClient } from "@/lib/integrity";
-import { remainingMs } from "@/lib/timer";
+import { remainingMs } from "@/domain/timer";
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.ceil(ms / 1000);

@@ -1,10 +1,10 @@
 import { ObjectId } from "mongodb";
-import { NextRequest, NextResponse } from "next/server";
-import { getCollections } from "@/lib/db";
-import { computeFlags } from "@/lib/flags";
-import { getEffectiveStatus, sanitizeEventDocs } from "@/lib/reviewer";
+import { computeFlags } from "@/domain/flags";
+import { getCollections } from "@/server/db";
+import { getEffectiveStatus, sanitizeEventDocs } from "@/server/reviewer";
+import type { ControllerResult } from "./sessionsController";
 
-export async function listSessions(): Promise<NextResponse> {
+export async function listSessions(): Promise<ControllerResult> {
   const { sessions, events } = await getCollections();
   const allSessions = await sessions.find({}).sort({ startedAt: -1 }).toArray();
   const allEvents = await events.find({}).toArray();
@@ -34,16 +34,15 @@ export async function listSessions(): Promise<NextResponse> {
     };
   });
 
-  return NextResponse.json({ sessions: result }, { status: 200 });
+  return { status: 200, body: { sessions: result } };
 }
 
-export async function getSessionDetail(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-): Promise<NextResponse> {
-  const { id } = await context.params;
+export async function getSessionDetail(input: {
+  id: string;
+}): Promise<ControllerResult> {
+  const { id } = input;
   if (!ObjectId.isValid(id)) {
-    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    return { status: 404, body: { error: "Session not found" } };
   }
 
   const objectId = new ObjectId(id);
@@ -51,7 +50,7 @@ export async function getSessionDetail(
 
   const session = await sessions.findOne({ _id: objectId });
   if (!session) {
-    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    return { status: 404, body: { error: "Session not found" } };
   }
 
   const rawEvents = await events
@@ -64,8 +63,9 @@ export async function getSessionDetail(
   );
   const flags = computeFlags(validEvents);
 
-  return NextResponse.json(
-    {
+  return {
+    status: 200,
+    body: {
       session: {
         id: String(session._id),
         candidate: session.candidate,
@@ -80,6 +80,5 @@ export async function getSessionDetail(
       flags,
       telemetryWarnings,
     },
-    { status: 200 }
-  );
+  };
 }
