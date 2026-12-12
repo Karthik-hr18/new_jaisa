@@ -31,6 +31,7 @@ const SNAPSHOT_WIDTH = 320;
 const SNAPSHOT_HEIGHT = 180;
 const DARK_FRAME_LUMA_THRESHOLD = 20;
 const EVENT_SNAPSHOT_COOLDOWN_MS = 10 * 1000;
+const FAST_WATCH_INTERVAL_MS = 4 * 1000;
 
 function loadQueue(): QueuedEvent[] {
   if (typeof window === "undefined") return [];
@@ -129,6 +130,7 @@ export function createIntegrityClient(
   let queue: QueuedEvent[] = loadQueue();
   let lastFocusState: "integrity_blur" | "integrity_focus" | null = null;
   let lastEventSnapshotAt = 0;
+  let watchBusy = false;
   let cameraLostReported = false;
   let flushing = false;
   let stopped = false;
@@ -296,7 +298,10 @@ export function createIntegrityClient(
       });
   }
 
-  const captureSnapshot = async (trigger: "heartbeat" | "tab_switch" = "heartbeat"): Promise<QueuedEvent | null> => {
+  const captureSnapshot = async (
+    trigger: "heartbeat" | "tab_switch" | "alert" = "heartbeat",
+    onlyIfSuspicious = false
+  ): Promise<QueuedEvent | null> => {
     if (typeof document === "undefined") return null;
 
     if (videoEl && videoEl.readyState >= 2) {
@@ -345,6 +350,10 @@ export function createIntegrityClient(
           if (faceFields.faceMatch === false) suspiciousReasons.push("face_mismatch");
           if (detectedObjects.length > 0) suspiciousReasons.push("prohibited_object");
           const suspicious = suspiciousReasons.length > 0;
+
+          if (onlyIfSuspicious && !suspicious) {
+            return null;
+          }
 
           ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
           ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
@@ -482,12 +491,34 @@ export function createIntegrityClient(
   };
 
   const snapshotTimer = window.setInterval(() => {
-    void captureSnapshot().then((snap) => {
+    void captureSnapshot("heartbeat").then((snap) => {
       if (snap) enqueue(snap);
     });
     const screenSnap = captureScreenSnapshot();
     if (screenSnap) enqueue(screenSnap);
   }, SNAPSHOT_INTERVAL_MS);
+
+  // Fast background watcher (every 4s): captures & flushes IMMEDIATELY when
+  // suspicious activity is detected (subject to 10s cooldown). Normal frames are skipped.
+  const watchTimer = window.setInterval(() => {
+    if (stopped || watchBusy || !videoEl || videoEl.readyState < 2) return;
+    if (Date.now() - lastEventSnapshotAt < EVENT_SNAPSHOT_COOLDOWN_MS) return;
+    watchBusy = true;
+    void captureSnapshot("alert", true)
+      .then((snap) => {
+        if (!snap) return;
+        lastEventSnapshotAt = Date.now();
+        enqueue(snap);
+        const reasons = Array.isArray(snap.data.suspiciousReasons)
+          ? (snap.data.suspiciousReasons as string[]).join(", ").replaceAll("_", " ")
+          : "suspicious activity";
+        options.onNotice?.(`Alert captured (${reasons}) — logged for review.`);
+        void flush(false);
+      })
+      .finally(() => {
+        watchBusy = false;
+      });
+  }, FAST_WATCH_INTERVAL_MS);
 
   return {
     recordPaste(text: string) {
@@ -520,6 +551,7 @@ export function createIntegrityClient(
       stopped = true;
       window.clearInterval(flushTimer);
       window.clearInterval(snapshotTimer);
+      window.clearInterval(watchTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
