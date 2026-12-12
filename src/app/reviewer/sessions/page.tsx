@@ -61,21 +61,23 @@ export default function ReviewerSessionsPage() {
           alignItems: "center",
           justifyContent: "space-between",
           padding: "0.9rem 2rem",
-          backgroundColor: "#0f172a",
-          color: "#ffffff",
-          borderBottom: "1px solid #1e293b",
+          backgroundColor: "rgba(255, 255, 255, 0.92)",
+          backdropFilter: "blur(8px)",
+          color: "#0f172a",
+          borderBottom: "1px solid #e2e8f0",
+          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
           <span
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              backgroundColor: "#16a34a",
+              width: 30,
+              height: 30,
+              borderRadius: 8,
+              background: "linear-gradient(135deg, #2563eb 0%, #16a34a 100%)",
               color: "#ffffff",
               fontWeight: 800,
-              fontSize: "0.85rem",
+              fontSize: "0.82rem",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -84,17 +86,20 @@ export default function ReviewerSessionsPage() {
           >
             &lt;/&gt;
           </span>
-          <span style={{ fontWeight: 700, fontSize: "1rem" }}>AssessPro Reviewer</span>
+          <span style={{ fontWeight: 700, fontSize: "1.02rem", letterSpacing: "-0.015em", color: "#0f172a" }}>
+            AssessPro Reviewer
+          </span>
         </div>
         <Link
           href="/"
           style={{
-            color: "#cbd5e1",
-            fontSize: "0.85rem",
+            color: "#1d4ed8",
+            backgroundColor: "#eff6ff",
+            fontSize: "0.84rem",
             fontWeight: 600,
-            padding: "0.35rem 0.75rem",
-            borderRadius: 6,
-            border: "1px solid #334155",
+            padding: "0.42rem 0.9rem",
+            borderRadius: 8,
+            border: "1px solid #bfdbfe",
             textDecoration: "none",
           }}
         >
@@ -213,10 +218,11 @@ export default function ReviewerSessionsPage() {
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              padding: "0.35rem 0.8rem",
+                              padding: "0.35rem 0.85rem",
                               borderRadius: 6,
-                              backgroundColor: "#0f172a",
-                              color: "#ffffff",
+                              backgroundColor: "#eff6ff",
+                              border: "1px solid #bfdbfe",
+                              color: "#1d4ed8",
                               fontSize: "0.8rem",
                               fontWeight: 600,
                               textDecoration: "none",

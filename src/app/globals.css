@@ -146,12 +146,13 @@ a:hover {
 }
 
 .btn-secondary {
-  background-color: #0f172a;
+  background-color: #2563eb;
   color: #ffffff;
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #1e293b;
+  background-color: #1d4ed8;
 }
 
 .btn-ghost {
