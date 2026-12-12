@@ -44,3 +44,18 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   await expect(page.locator("pre code")).toContainText("twoSum", { timeout: 15_000 });
   await expect(page.getByText("integrity_blur")).toBeVisible();
 });
+
+test("navigating directly to /assessment without consent redirects to /consent", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      "assessment_candidate",
+      JSON.stringify({ name: "Skipper", email: "skip@example.com" })
+    );
+    sessionStorage.removeItem("assessment_consent");
+  });
+
+  await page.goto("/assessment");
+  await expect(page).toHaveURL(/\/consent/, { timeout: 15_000 });
+});

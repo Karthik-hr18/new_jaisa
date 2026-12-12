@@ -92,16 +92,21 @@ export default function AssessmentPage() {
     let countdownId: number | undefined;
 
     async function init() {
+      const candidateRaw = sessionStorage.getItem("assessment_candidate");
+      if (!candidateRaw) {
+        router.replace("/");
+        return;
+      }
+
+      if (sessionStorage.getItem("assessment_consent") !== "true") {
+        router.replace("/consent");
+        return;
+      }
+
       let token = sessionStorage.getItem("assessment_token");
       let expiresAt = sessionStorage.getItem("assessment_expiresAt");
 
       if (!token || !expiresAt) {
-        const candidateRaw = sessionStorage.getItem("assessment_candidate");
-        if (!candidateRaw) {
-          router.replace("/");
-          return;
-        }
-
         const candidate = JSON.parse(candidateRaw) as { name: string; email: string };
         if (!startInFlightRef.current) {
           startInFlightRef.current = fetch("/api/sessions/start", {
