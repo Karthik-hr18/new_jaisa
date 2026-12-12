@@ -12,6 +12,9 @@ export default function SubmittedPage() {
   const [result, setResult] = useState<SubmissionResult | null>(null);
 
   useEffect(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
     const raw = sessionStorage.getItem("assessment_result");
     if (raw) {
       try {

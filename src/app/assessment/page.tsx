@@ -91,6 +91,9 @@ export default function AssessmentPage() {
       sessionStorage.removeItem("assessment_token");
       sessionStorage.removeItem("assessment_expiresAt");
       sessionStorage.removeItem("assessment_face_photo");
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
       router.push("/submitted");
     } catch {
       setError("Network error while submitting. Please try again.");
