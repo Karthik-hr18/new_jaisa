@@ -47,68 +47,193 @@ export default function ReviewerSessionsPage() {
     };
   }, []);
 
+  const totalSessions = sessions.length;
+  const submittedCount = sessions.filter((s) => s.status === "submitted").length;
+  const inProgressCount = sessions.filter((s) => s.status === "in_progress").length;
+  const flaggedSessionsCount = sessions.filter((s) => s.flagCount > 0).length;
+
   return (
-    <main className="page-shell">
-      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-        <div style={{ padding: "1.5rem 1.75rem", borderBottom: "1px solid var(--border)" }}>
-          <h1 style={{ margin: 0, fontSize: "1.5rem", letterSpacing: "-0.02em" }}>
-            Reviewer Dashboard — Sessions
+    <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
+      {/* Top Navigation Bar */}
+      <header
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0.9rem 2rem",
+          backgroundColor: "#0f172a",
+          color: "#ffffff",
+          borderBottom: "1px solid #1e293b",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          <span
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              backgroundColor: "#16a34a",
+              color: "#ffffff",
+              fontWeight: 800,
+              fontSize: "0.85rem",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            }}
+          >
+            &lt;/&gt;
+          </span>
+          <span style={{ fontWeight: 700, fontSize: "1rem" }}>AssessPro Reviewer</span>
+        </div>
+        <Link
+          href="/"
+          style={{
+            color: "#cbd5e1",
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            padding: "0.35rem 0.75rem",
+            borderRadius: 6,
+            border: "1px solid #334155",
+            textDecoration: "none",
+          }}
+        >
+          Candidate View
+        </Link>
+      </header>
+
+      <main className="page-shell" style={{ maxWidth: 1120 }}>
+        <div style={{ marginBottom: "1.5rem" }}>
+          <h1 style={{ margin: "0 0 0.25rem", fontSize: "1.65rem", letterSpacing: "-0.02em", color: "#0f172a" }}>
+            Candidate Sessions
           </h1>
+          <p style={{ margin: 0, color: "#64748b", fontSize: "0.92rem" }}>
+            Review submission status, proctoring flags, and full session audit timelines.
+          </p>
         </div>
 
-        <div style={{ padding: loading || error || sessions.length === 0 ? "1.75rem" : 0 }}>
-          {loading && <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading sessions...</p>}
-          {error && <p style={{ margin: 0, color: "var(--danger)" }}>{error}</p>}
-
-          {!loading && !error && sessions.length === 0 && (
-            <p style={{ margin: 0, color: "var(--text-subtle)" }}>No assessment sessions found.</p>
-          )}
-
-          {!loading && !error && sessions.length > 0 && (
-            <div style={{ overflowX: "auto" }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Candidate</th>
-                    <th>Email</th>
-                    <th>Status</th>
-                    <th>Flags</th>
-                    <th>Started</th>
-                    <th>Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((s) => (
-                    <tr key={s.id}>
-                      <td style={{ fontWeight: 600 }}>{s.candidate.name}</td>
-                      <td style={{ color: "var(--text-muted)" }}>{s.candidate.email}</td>
-                      <td>
-                        <StatusBadge status={s.status} />
-                      </td>
-                      <td
-                        style={{
-                          fontWeight: s.flagCount > 0 ? 700 : 500,
-                          color: s.flagCount > 0 ? "var(--danger)" : "var(--text)",
-                        }}
-                      >
-                        {s.flagCount}
-                      </td>
-                      <td style={{ fontSize: "0.85rem", color: "var(--text-subtle)" }}>
-                        {new Date(s.startedAt).toLocaleString()}
-                      </td>
-                      <td>
-                        <Link href={`/reviewer/sessions/${s.id}`} style={{ fontWeight: 600 }}>
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {/* Summary KPI Strip */}
+        <section
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: "0.85rem",
+            marginBottom: "1.5rem",
+          }}
+        >
+          {[
+            { label: "Total Attempts", value: totalSessions, color: "#0f172a", bg: "#ffffff", border: "#e2e8f0" },
+            { label: "Submitted", value: submittedCount, color: "#166534", bg: "#ffffff", border: "#bbf7d0" },
+            { label: "In-Progress", value: inProgressCount, color: "#1e40af", bg: "#ffffff", border: "#bfdbfe" },
+            { label: "Flagged Sessions", value: flaggedSessionsCount, color: flaggedSessionsCount > 0 ? "#dc2626" : "#0f172a", bg: "#ffffff", border: flaggedSessionsCount > 0 ? "#fecaca" : "#e2e8f0" },
+          ].map((kpi) => (
+            <div
+              key={kpi.label}
+              style={{
+                backgroundColor: kpi.bg,
+                border: `1px solid ${kpi.border}`,
+                borderRadius: 10,
+                padding: "1rem 1.15rem",
+                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+              }}
+            >
+              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                {kpi.label}
+              </div>
+              <div style={{ fontSize: "1.65rem", fontWeight: 700, color: kpi.color, marginTop: "0.2rem" }}>
+                {kpi.value}
+              </div>
             </div>
-          )}
+          ))}
+        </section>
+
+        {/* Sessions Table Card */}
+        <div
+          style={{
+            backgroundColor: "#ffffff",
+            border: "1px solid #cbd5e1",
+            borderRadius: 10,
+            overflow: "hidden",
+            boxShadow: "0 4px 16px -8px rgba(15, 23, 42, 0.1)",
+          }}
+        >
+          <div style={{ padding: loading || error || sessions.length === 0 ? "2rem" : 0 }}>
+            {loading && <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading sessions...</p>}
+            {error && <p style={{ margin: 0, color: "var(--danger)" }}>{error}</p>}
+
+            {!loading && !error && sessions.length === 0 && (
+              <p style={{ margin: 0, color: "var(--text-subtle)" }}>No assessment sessions found.</p>
+            )}
+
+            {!loading && !error && sessions.length > 0 && (
+              <div style={{ overflowX: "auto" }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Candidate</th>
+                      <th>Email</th>
+                      <th>Status</th>
+                      <th>Flags</th>
+                      <th>Started</th>
+                      <th style={{ textAlign: "right" }}>Report</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sessions.map((s) => (
+                      <tr key={s.id}>
+                        <td style={{ fontWeight: 600, color: "#0f172a" }}>{s.candidate.name}</td>
+                        <td style={{ color: "#475569" }}>{s.candidate.email}</td>
+                        <td>
+                          <StatusBadge status={s.status} />
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minWidth: 28,
+                              padding: "0.15rem 0.55rem",
+                              borderRadius: 9999,
+                              fontSize: "0.8rem",
+                              fontWeight: 700,
+                              backgroundColor: s.flagCount > 0 ? "#fee2e2" : "#f1f5f9",
+                              color: s.flagCount > 0 ? "#991b1b" : "#475569",
+                            }}
+                          >
+                            {s.flagCount}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: "0.84rem", color: "#64748b", whiteSpace: "nowrap" }}>
+                          {new Date(s.startedAt).toLocaleString()}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <Link
+                            href={`/reviewer/sessions/${s.id}`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              padding: "0.35rem 0.8rem",
+                              borderRadius: 6,
+                              backgroundColor: "#0f172a",
+                              color: "#ffffff",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              textDecoration: "none",
+                            }}
+                          >
+                            View
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

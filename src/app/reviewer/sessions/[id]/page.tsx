@@ -4,7 +4,7 @@ import { use, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import hljs from "highlight.js";
-import "highlight.js/styles/github.css";
+import "highlight.js/styles/github-dark.css";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   computeFaceAlerts,
@@ -96,24 +96,79 @@ export default function ReviewerSessionDetailPage({
     }
   }, [detail]);
 
+  const headerBar = (
+    <header
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "0.9rem 2rem",
+        backgroundColor: "#0f172a",
+        color: "#ffffff",
+        borderBottom: "1px solid #1e293b",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+        <span
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 6,
+            backgroundColor: "#16a34a",
+            color: "#ffffff",
+            fontWeight: 800,
+            fontSize: "0.85rem",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          }}
+        >
+          &lt;/&gt;
+        </span>
+        <span style={{ fontWeight: 700, fontSize: "1rem" }}>AssessPro Audit Report</span>
+      </div>
+      <Link
+        href="/reviewer/sessions"
+        style={{
+          color: "#cbd5e1",
+          fontSize: "0.85rem",
+          fontWeight: 600,
+          padding: "0.35rem 0.75rem",
+          borderRadius: 6,
+          border: "1px solid #334155",
+          textDecoration: "none",
+        }}
+      >
+        ← All Sessions
+      </Link>
+    </header>
+  );
+
   if (loading) {
     return (
-      <main className="page-shell">
-        <div className="card">
-          <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading session...</p>
-        </div>
-      </main>
+      <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
+        {headerBar}
+        <main className="page-shell" style={{ maxWidth: 1120 }}>
+          <div className="card">
+            <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading session report...</p>
+          </div>
+        </main>
+      </div>
     );
   }
 
   if (error || !detail) {
     return (
-      <main className="page-shell">
-        <div className="card">
-          <p style={{ color: "var(--danger)", marginTop: 0 }}>{error || "Session not found"}</p>
-          <Link href="/reviewer/sessions">← Back to Sessions</Link>
-        </div>
-      </main>
+      <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
+        {headerBar}
+        <main className="page-shell" style={{ maxWidth: 1120 }}>
+          <div className="card">
+            <p style={{ color: "var(--danger)", marginTop: 0 }}>{error || "Session not found"}</p>
+            <Link href="/reviewer/sessions">← Back to Sessions</Link>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -121,7 +176,7 @@ export default function ReviewerSessionDetailPage({
   const faceAlerts = computeFaceAlerts(events);
   const cameraRevokedCount = countCameraRevoked(events);
   const prohibitedObjectCount = countProhibitedObjectFrames(events);
-  const hasFaceAlerts =
+  const hasAlerts =
     faceAlerts.noFaceCount > 0 ||
     faceAlerts.multipleFaceCount > 0 ||
     faceAlerts.faceMismatchCount > 0 ||
@@ -129,348 +184,388 @@ export default function ReviewerSessionDetailPage({
     prohibitedObjectCount > 0;
 
   return (
-    <main className="page-shell">
-      <div className="card">
-        <p style={{ marginTop: 0, marginBottom: "1rem", fontSize: "0.9rem" }}>
-          <Link href="/reviewer/sessions">← Back to Sessions</Link>
-        </p>
+    <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
+      {headerBar}
 
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          borderBottom: "1px solid #e5e7eb",
-          paddingBottom: "1rem",
-          marginBottom: "1.5rem",
-        }}
-      >
-        <div>
-          <h1 style={{ margin: "0 0 0.25rem 0" }}>{session.candidate.name}</h1>
-          <p style={{ margin: 0, color: "#4b5563" }}>{session.candidate.email}</p>
-        </div>
-        <div style={{ textAlign: "right" }}>
-          <StatusBadge status={session.status} />
-          {session.late && (
-            <div style={{ color: "#dc2626", fontSize: "0.85rem", marginTop: "0.25rem" }}>
-              Late submission
-            </div>
-          )}
-        </div>
-      </header>
-
-      <section
-        className="card-subtle"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "1rem",
-          marginBottom: "1.25rem",
-        }}
-      >
-        <div>
-          <h2 style={{ margin: "0 0 0.25rem", fontSize: "1rem" }}>Candidate Photo</h2>
-          <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-subtle)" }}>
-            Baseline photo captured during onboarding / camera check.
-          </p>
-        </div>
-        {session.referencePhoto ? (
-          <Image
-            src={session.referencePhoto}
-            alt="Candidate reference photo"
-            width={160}
-            height={90}
-            unoptimized
-            style={{
-              marginLeft: "auto",
-              borderRadius: 8,
-              border: "1px solid var(--border-strong)",
-              backgroundColor: "#0f172a",
-            }}
-          />
-        ) : (
-          <span
-            style={{
-              marginLeft: "auto",
-              fontSize: "0.85rem",
-              color: "var(--text-subtle)",
-            }}
-          >
-            No reference photo captured
-          </span>
-        )}
-      </section>
-
-      {telemetryWarnings > 0 && (
-        <div
-          role="alert"
+      <main className="page-shell" style={{ maxWidth: 1120 }}>
+        {/* Candidate Summary Header Card */}
+        <section
           style={{
-            backgroundColor: "#fef3c7",
-            border: "1px solid #f59e0b",
-            color: "#92400e",
-            padding: "0.75rem 1rem",
-            borderRadius: 6,
-            marginBottom: "1.5rem",
+            backgroundColor: "#ffffff",
+            border: "1px solid #cbd5e1",
+            borderRadius: 10,
+            padding: "1.35rem 1.5rem",
+            marginBottom: "1.25rem",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "1.25rem",
+            boxShadow: "0 2px 10px -6px rgba(15, 23, 42, 0.12)",
           }}
         >
-          Warning: {telemetryWarnings} malformed telemetry event(s) were skipped.
-        </div>
-      )}
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              <h1 style={{ margin: 0, fontSize: "1.5rem", letterSpacing: "-0.02em", color: "#0f172a" }}>
+                {session.candidate.name}
+              </h1>
+              <StatusBadge status={session.status} />
+              {session.late && (
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    padding: "0.2rem 0.55rem",
+                    borderRadius: 9999,
+                    backgroundColor: "#fee2e2",
+                    color: "#991b1b",
+                  }}
+                >
+                  Late submission
+                </span>
+              )}
+            </div>
+            <p style={{ margin: "0.3rem 0 0", color: "#475569", fontSize: "0.92rem" }}>
+              {session.candidate.email}
+            </p>
+            <p style={{ margin: "0.45rem 0 0", color: "#64748b", fontSize: "0.8rem" }}>
+              Started: {new Date(session.startedAt).toLocaleString()}
+              {session.submittedAt
+                ? ` · Submitted: ${new Date(session.submittedAt).toLocaleString()}`
+                : ""}
+            </p>
+          </div>
 
-      <section
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-          gap: "0.75rem",
-          marginBottom: hasFaceAlerts ? "0.75rem" : "1.5rem",
-        }}
-      >
-        {[
-          { label: "Total Flags", value: flags.flagCount },
-          { label: "Blur Events", value: flags.blurCount },
-          { label: "Large Pastes (>100)", value: flags.largePasteCount },
-          { label: "Snapshots", value: flags.snapshotCount },
-        ].map((item) => (
+          {/* Dedicated Candidate Reference Photo Slot */}
           <div
-            key={item.label}
             style={{
-              border: "1px solid #e5e7eb",
-              borderRadius: 6,
-              padding: "0.75rem",
-              backgroundColor: "#f9fafb",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "0.3rem",
+              padding: "0.6rem 0.75rem",
+              borderRadius: 8,
+              border: "1px solid #e2e8f0",
+              backgroundColor: "#f8fafc",
             }}
           >
-            <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>{item.label}</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: 700 }}>{item.value}</div>
+            <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              Candidate Photo
+            </span>
+            {session.referencePhoto ? (
+              <Image
+                src={session.referencePhoto}
+                alt="Candidate reference photo"
+                width={144}
+                height={81}
+                unoptimized
+                style={{
+                  borderRadius: 6,
+                  border: "1px solid #cbd5e1",
+                  backgroundColor: "#0f172a",
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: 144,
+                  height: 81,
+                  borderRadius: 6,
+                  border: "1px dashed #cbd5e1",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "0.72rem",
+                  color: "#64748b",
+                  textAlign: "center",
+                  padding: "0.4rem",
+                }}
+              >
+                No photo captured
+              </div>
+            )}
           </div>
-        ))}
-      </section>
+        </section>
 
-      {hasFaceAlerts && (
+        {telemetryWarnings > 0 && (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: "#fef3c7",
+              border: "1px solid #f59e0b",
+              color: "#92400e",
+              padding: "0.75rem 1rem",
+              borderRadius: 8,
+              marginBottom: "1.25rem",
+              fontSize: "0.9rem",
+              fontWeight: 500,
+            }}
+          >
+            Warning: {telemetryWarnings} malformed telemetry event(s) were skipped.
+          </div>
+        )}
+
+        {/* Integrity Metrics Grid */}
         <section
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
             gap: "0.75rem",
-            marginBottom: "1.5rem",
+            marginBottom: hasAlerts ? "0.75rem" : "1.5rem",
           }}
         >
           {[
-            { label: "Camera Lost", value: cameraRevokedCount },
-            { label: "No Face Frames", value: faceAlerts.noFaceCount },
-            { label: "Multiple Faces", value: faceAlerts.multipleFaceCount },
-            { label: "Face Mismatches", value: faceAlerts.faceMismatchCount },
-            { label: "Prohibited Objects", value: prohibitedObjectCount },
+            { label: "Total Flags", value: flags.flagCount, alert: flags.flagCount > 0 },
+            { label: "Blur Events", value: flags.blurCount, alert: flags.blurCount > 3 },
+            { label: "Large Pastes (>100)", value: flags.largePasteCount, alert: flags.largePasteCount > 0 },
+            { label: "Snapshots", value: flags.snapshotCount, alert: false },
           ].map((item) => (
             <div
               key={item.label}
               style={{
-                border: "1px solid #fecaca",
-                borderRadius: 6,
-                padding: "0.75rem",
-                backgroundColor: "#fef2f2",
+                border: `1px solid ${item.alert ? "#fecaca" : "#e2e8f0"}`,
+                borderRadius: 8,
+                padding: "0.85rem 1rem",
+                backgroundColor: item.alert ? "#fef2f2" : "#ffffff",
               }}
             >
-              <div style={{ fontSize: "0.8rem", color: "#991b1b" }}>{item.label}</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: 700, color: "#991b1b" }}>
+              <div style={{ fontSize: "0.75rem", fontWeight: 600, color: item.alert ? "#991b1b" : "#64748b", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                {item.label}
+              </div>
+              <div style={{ fontSize: "1.45rem", fontWeight: 700, color: item.alert ? "#991b1b" : "#0f172a", marginTop: "0.15rem" }}>
                 {item.value}
               </div>
             </div>
           ))}
         </section>
-      )}
 
-      <section style={{ marginBottom: "2rem" }}>
-        <h2>Submitted Code</h2>
-        <pre
+        {hasAlerts && (
+          <section
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+              gap: "0.75rem",
+              marginBottom: "1.5rem",
+            }}
+          >
+            {[
+              { label: "Camera Lost", value: cameraRevokedCount },
+              { label: "No Face Frames", value: faceAlerts.noFaceCount },
+              { label: "Multiple Faces", value: faceAlerts.multipleFaceCount },
+              { label: "Face Mismatches", value: faceAlerts.faceMismatchCount },
+              { label: "Prohibited Objects", value: prohibitedObjectCount },
+            ].map((item) => (
+              <div
+                key={item.label}
+                style={{
+                  border: "1px solid #fecaca",
+                  borderRadius: 8,
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "#fef2f2",
+                }}
+              >
+                <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#991b1b", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                  {item.label}
+                </div>
+                <div style={{ fontSize: "1.35rem", fontWeight: 700, color: "#991b1b", marginTop: "0.15rem" }}>
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Submitted Code Card */}
+        <section
           style={{
-            border: "1px solid #e5e7eb",
-            borderRadius: 6,
-            padding: "1rem",
-            backgroundColor: "#f8fafc",
-            overflowX: "auto",
+            border: "1px solid #334155",
+            borderRadius: 10,
+            overflow: "hidden",
+            marginBottom: "1.5rem",
+            backgroundColor: "#0d1117",
           }}
         >
-          <code ref={codeRef}>{session.code || "// No code submitted"}</code>
-        </pre>
-      </section>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "0.65rem 1rem",
+              backgroundColor: "#161b22",
+              borderBottom: "1px solid #30363d",
+              color: "#e6edf3",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+            }}
+          >
+            <span>Submitted Code</span>
+            <span style={{ fontSize: "0.75rem", color: "#8b949e", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+              Two Sum
+            </span>
+          </div>
+          <pre
+            style={{
+              margin: 0,
+              padding: "1.1rem 1.25rem",
+              overflowX: "auto",
+              fontSize: "0.88rem",
+              lineHeight: 1.6,
+            }}
+          >
+            <code ref={codeRef}>{session.code || "// No code submitted"}</code>
+          </pre>
+        </section>
 
-      <section>
-        <h2>Telemetry Timeline ({events.length})</h2>
-        {events.length === 0 ? (
-          <p style={{ color: "#6b7280" }}>No telemetry data</p>
-        ) : (
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-            {events.map((ev, idx) => {
-              const badge = EVENT_BADGE_COLORS[ev.type] ?? {
-                bg: "#f3f4f6",
-                color: "#374151",
-              };
-              const snapshotUrl =
-                ev.type === "snapshot" && typeof ev.data.dataUrl === "string"
-                  ? ev.data.dataUrl
-                  : null;
+        {/* Telemetry Timeline Card */}
+        <section
+          style={{
+            backgroundColor: "#ffffff",
+            border: "1px solid #cbd5e1",
+            borderRadius: 10,
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              padding: "0.85rem 1.25rem",
+              borderBottom: "1px solid #e2e8f0",
+              backgroundColor: "#f8fafc",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <h2 style={{ margin: 0, fontSize: "1rem", color: "#0f172a" }}>
+              Telemetry Timeline
+            </h2>
+            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "#64748b" }}>
+              {events.length} event{events.length === 1 ? "" : "s"}
+            </span>
+          </div>
 
-              return (
-                <li
-                  key={ev.id || idx}
-                  style={{
-                    border: "1px solid #e5e7eb",
-                    borderRadius: 6,
-                    padding: "0.75rem 1rem",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "1rem",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-                    <span
+          <div style={{ padding: "1rem 1.25rem" }}>
+            {events.length === 0 ? (
+              <p style={{ margin: 0, color: "#64748b" }}>No telemetry data</p>
+            ) : (
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+                {events.map((ev, idx) => {
+                  const badge = EVENT_BADGE_COLORS[ev.type] ?? {
+                    bg: "#f3f4f6",
+                    color: "#374151",
+                  };
+                  const snapshotUrl =
+                    ev.type === "snapshot" && typeof ev.data.dataUrl === "string"
+                      ? ev.data.dataUrl
+                      : null;
+
+                  return (
+                    <li
+                      key={ev.id || idx}
                       style={{
-                        padding: "0.2rem 0.55rem",
-                        borderRadius: 4,
-                        fontSize: "0.8rem",
-                        fontWeight: 600,
-                        backgroundColor: badge.bg,
-                        color: badge.color,
+                        border: "1px solid #e2e8f0",
+                        borderRadius: 8,
+                        padding: "0.75rem 1rem",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "1rem",
+                        backgroundColor: "#ffffff",
                       }}
                     >
-                      {ev.type}
-                    </span>
-                    {ev.type === "clipboard_paste" && (
-                      <span style={{ fontSize: "0.9rem", color: "#374151" }}>
-                        {String(ev.data.charCount ?? 0)} chars
-                      </span>
-                    )}
-                    {snapshotUrl && (
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <Image
-                          src={snapshotUrl}
-                          alt="Snapshot preview"
-                          width={85}
-                          height={48}
-                          unoptimized
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                        <span
                           style={{
-                            height: 48,
-                            width: "auto",
+                            padding: "0.2rem 0.55rem",
                             borderRadius: 4,
-                            border: "1px solid #d1d5db",
+                            fontSize: "0.78rem",
+                            fontWeight: 600,
+                            backgroundColor: badge.bg,
+                            color: badge.color,
                           }}
-                        />
-                        {typeof ev.data.source === "string" && (
-                          <span style={{ fontSize: "0.75rem", color: "#4b5563" }}>
-                            {ev.data.source}
+                        >
+                          {ev.type}
+                        </span>
+                        {ev.type === "clipboard_paste" && (
+                          <span style={{ fontSize: "0.88rem", color: "#334155", fontWeight: 500 }}>
+                            {String(ev.data.charCount ?? 0)} chars
                           </span>
                         )}
-                        {ev.data.isDarkFrame === true && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 600,
-                              padding: "0.1rem 0.45rem",
-                              borderRadius: 4,
-                              backgroundColor: "#fee2e2",
-                              color: "#991b1b",
-                            }}
-                          >
-                            Dark frame
-                          </span>
-                        )}
-                        {typeof ev.data.motionScore === "number" && (
-                          <span style={{ fontSize: "0.75rem", color: "#4b5563" }}>
-                            Motion: {ev.data.motionScore}%
-                          </span>
-                        )}
-                        {ev.data.faceCount === 0 && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 600,
-                              padding: "0.1rem 0.45rem",
-                              borderRadius: 4,
-                              backgroundColor: "#fee2e2",
-                              color: "#991b1b",
-                            }}
-                          >
-                            No face
-                          </span>
-                        )}
-                        {typeof ev.data.faceCount === "number" && ev.data.faceCount > 1 && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 600,
-                              padding: "0.1rem 0.45rem",
-                              borderRadius: 4,
-                              backgroundColor: "#fee2e2",
-                              color: "#991b1b",
-                            }}
-                          >
-                            Multiple faces ({ev.data.faceCount})
-                          </span>
-                        )}
-                        {ev.data.faceMatch === false && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 600,
-                              padding: "0.1rem 0.45rem",
-                              borderRadius: 4,
-                              backgroundColor: "#fee2e2",
-                              color: "#991b1b",
-                            }}
-                          >
-                            Face mismatch
-                            {typeof ev.data.faceDistance === "number"
-                              ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
-                              : ""}
-                          </span>
-                        )}
-                        {ev.data.faceMatch === true && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 600,
-                              padding: "0.1rem 0.45rem",
-                              borderRadius: 4,
-                              backgroundColor: "#dcfce7",
-                              color: "#166534",
-                            }}
-                          >
-                            Face match
-                            {typeof ev.data.faceDistance === "number"
-                              ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
-                              : ""}
-                          </span>
-                        )}
-                        {Array.isArray(ev.data.detectedObjects) &&
-                          ev.data.detectedObjects.length > 0 && (
-                            <span
+                        {snapshotUrl && (
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                            <Image
+                              src={snapshotUrl}
+                              alt="Snapshot preview"
+                              width={85}
+                              height={48}
+                              unoptimized
                               style={{
-                                fontSize: "0.75rem",
-                                fontWeight: 600,
-                                padding: "0.1rem 0.45rem",
+                                height: 48,
+                                width: "auto",
                                 borderRadius: 4,
-                                backgroundColor: "#fee2e2",
-                                color: "#991b1b",
+                                border: "1px solid #cbd5e1",
                               }}
-                            >
-                              Detected: {(ev.data.detectedObjects as string[]).join(", ")}
-                            </span>
-                          )}
+                            />
+                            {typeof ev.data.source === "string" && (
+                              <span style={{ fontSize: "0.75rem", color: "#475569" }}>
+                                {ev.data.source}
+                              </span>
+                            )}
+                            {ev.data.isDarkFrame === true && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#fee2e2", color: "#991b1b" }}>
+                                Dark frame
+                              </span>
+                            )}
+                            {typeof ev.data.motionScore === "number" && (
+                              <span style={{ fontSize: "0.75rem", color: "#475569" }}>
+                                Motion: {ev.data.motionScore}%
+                              </span>
+                            )}
+                            {ev.data.faceCount === 0 && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#fee2e2", color: "#991b1b" }}>
+                                No face
+                              </span>
+                            )}
+                            {typeof ev.data.faceCount === "number" && ev.data.faceCount > 1 && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#fee2e2", color: "#991b1b" }}>
+                                Multiple faces ({ev.data.faceCount})
+                              </span>
+                            )}
+                            {ev.data.faceMatch === false && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#fee2e2", color: "#991b1b" }}>
+                                Face mismatch
+                                {typeof ev.data.faceDistance === "number"
+                                  ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
+                                  : ""}
+                              </span>
+                            )}
+                            {ev.data.faceMatch === true && (
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#dcfce7", color: "#166534" }}>
+                                Face match
+                                {typeof ev.data.faceDistance === "number"
+                                  ? ` (${distanceToSimilarityPercent(ev.data.faceDistance)}% similarity)`
+                                  : ""}
+                              </span>
+                            )}
+                            {Array.isArray(ev.data.detectedObjects) &&
+                              ev.data.detectedObjects.length > 0 && (
+                                <span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.1rem 0.45rem", borderRadius: 4, backgroundColor: "#fee2e2", color: "#991b1b" }}>
+                                  Detected: {(ev.data.detectedObjects as string[]).join(", ")}
+                                </span>
+                              )}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <span style={{ fontSize: "0.8rem", color: "#6b7280", whiteSpace: "nowrap" }}>
-                    {new Date(ev.serverTime).toLocaleTimeString()}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-      </div>
-    </main>
+                      <span style={{ fontSize: "0.8rem", color: "#64748b", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                        {new Date(ev.serverTime).toLocaleTimeString()}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }
