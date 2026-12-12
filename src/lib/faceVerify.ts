@@ -63,7 +63,7 @@ export async function detectFacesFromSource(
 
   try {
     const detections = await faceapi
-      .detectAllFaces(source, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
+      .detectAllFaces(source, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.6 }))
       .withFaceLandmarks()
       .withFaceDescriptors();
 
