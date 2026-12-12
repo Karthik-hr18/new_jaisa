@@ -4,6 +4,7 @@ import {
   detectFacesFromSource,
   loadStoredReferenceDescriptor,
 } from "./faceVerify";
+import { detectProhibitedObjects } from "./objectDetect";
 
 export interface QueuedEvent {
   type: "integrity_blur" | "integrity_focus" | "clipboard_paste" | "snapshot" | "camera_revoked";
@@ -283,6 +284,8 @@ export function createIntegrityClient(
             }
           }
 
+          const detectedObjects = await detectProhibitedObjects(canvas);
+
           ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
           ctx.fillRect(0, SNAPSHOT_HEIGHT - 24, SNAPSHOT_WIDTH, 24);
           ctx.fillStyle = "#ffffff";
@@ -299,6 +302,7 @@ export function createIntegrityClient(
               isDarkFrame,
               ...(motionScore !== null ? { motionScore } : {}),
               ...faceFields,
+              ...(detectedObjects.length > 0 ? { detectedObjects } : {}),
             },
           };
         }

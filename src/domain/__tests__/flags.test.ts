@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeFaceAlerts, computeFlags, countCameraRevoked } from "../flags";
+import {
+  computeFaceAlerts,
+  computeFlags,
+  countCameraRevoked,
+  countProhibitedObjectFrames,
+} from "../flags";
 
 describe("flags", () => {
   it("returns zero counts for empty events", () => {
@@ -62,5 +67,15 @@ describe("flags", () => {
       { type: "camera_revoked", data: { reason: "permission_denied" } },
     ];
     expect(countCameraRevoked(events)).toBe(2);
+  });
+
+  it("counts snapshot frames with detected prohibited objects", () => {
+    const events = [
+      { type: "snapshot", data: { detectedObjects: ["cell phone"] } },
+      { type: "snapshot", data: { detectedObjects: [] } },
+      { type: "snapshot", data: { detectedObjects: ["book", "remote"] } },
+      { type: "integrity_blur", data: {} },
+    ];
+    expect(countProhibitedObjectFrames(events)).toBe(2);
   });
 });

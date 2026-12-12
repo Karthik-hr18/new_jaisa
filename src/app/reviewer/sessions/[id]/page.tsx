@@ -6,7 +6,11 @@ import Link from "next/link";
 import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 import { StatusBadge } from "@/components/StatusBadge";
-import { computeFaceAlerts, countCameraRevoked } from "@/domain/flags";
+import {
+  computeFaceAlerts,
+  countCameraRevoked,
+  countProhibitedObjectFrames,
+} from "@/domain/flags";
 import { distanceToSimilarityPercent } from "@/lib/faceVerify";
 
 interface SessionDetail {
@@ -116,11 +120,13 @@ export default function ReviewerSessionDetailPage({
   const { session, events, flags, telemetryWarnings } = detail;
   const faceAlerts = computeFaceAlerts(events);
   const cameraRevokedCount = countCameraRevoked(events);
+  const prohibitedObjectCount = countProhibitedObjectFrames(events);
   const hasFaceAlerts =
     faceAlerts.noFaceCount > 0 ||
     faceAlerts.multipleFaceCount > 0 ||
     faceAlerts.faceMismatchCount > 0 ||
-    cameraRevokedCount > 0;
+    cameraRevokedCount > 0 ||
+    prohibitedObjectCount > 0;
 
   return (
     <main className="page-shell">
@@ -244,7 +250,7 @@ export default function ReviewerSessionDetailPage({
         <section
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
             gap: "0.75rem",
             marginBottom: "1.5rem",
           }}
@@ -254,6 +260,7 @@ export default function ReviewerSessionDetailPage({
             { label: "No Face Frames", value: faceAlerts.noFaceCount },
             { label: "Multiple Faces", value: faceAlerts.multipleFaceCount },
             { label: "Face Mismatches", value: faceAlerts.faceMismatchCount },
+            { label: "Prohibited Objects", value: prohibitedObjectCount },
           ].map((item) => (
             <div
               key={item.label}
@@ -436,6 +443,21 @@ export default function ReviewerSessionDetailPage({
                               : ""}
                           </span>
                         )}
+                        {Array.isArray(ev.data.detectedObjects) &&
+                          ev.data.detectedObjects.length > 0 && (
+                            <span
+                              style={{
+                                fontSize: "0.75rem",
+                                fontWeight: 600,
+                                padding: "0.1rem 0.45rem",
+                                borderRadius: 4,
+                                backgroundColor: "#fee2e2",
+                                color: "#991b1b",
+                              }}
+                            >
+                              Detected: {(ev.data.detectedObjects as string[]).join(", ")}
+                            </span>
+                          )}
                       </div>
                     )}
                   </div>

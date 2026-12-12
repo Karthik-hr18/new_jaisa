@@ -86,3 +86,16 @@ export function countCameraRevoked(events: EventLike[]): number {
   }
   return count;
 }
+
+/**
+ * Counts snapshot events where prohibited objects (e.g., cell phone, laptop, book) were detected.
+ */
+export function countProhibitedObjectFrames(events: EventLike[]): number {
+  let count = 0;
+  for (const event of events) {
+    if (event.type !== "snapshot") continue;
+    const objects = event.data?.detectedObjects;
+    if (Array.isArray(objects) && objects.length > 0) count += 1;
+  }
+  return count;
+}
