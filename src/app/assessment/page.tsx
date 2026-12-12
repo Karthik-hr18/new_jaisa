@@ -18,6 +18,7 @@ export default function AssessmentPage() {
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("initializing");
+  const [isFullscreen, setIsFullscreen] = useState(true);
   const [editorTheme, setEditorTheme] = useState<"day" | "night">("night");
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -36,6 +37,15 @@ export default function AssessmentPage() {
     if (savedTheme === "day" || savedTheme === "night") {
       setEditorTheme(savedTheme);
     }
+
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    syncFullscreen();
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+    };
   }, []);
 
   const toggleEditorTheme = () => {
@@ -178,6 +188,18 @@ export default function AssessmentPage() {
 
   const isNight = editorTheme === "night";
   const cameraBlocked = cameraStatus === "revoked" || cameraStatus === "denied";
+  const fullscreenBlocked = sessionReady && !expired && !submitting && !isFullscreen;
+
+  const enterFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      setIsFullscreen(true);
+    } catch {
+      // Browser may block programmatic fullscreen without gesture
+    }
+  };
 
   const toggleFullscreen = async () => {
     try {
@@ -193,6 +215,41 @@ export default function AssessmentPage() {
 
   return (
     <main className="page-shell" style={{ maxWidth: 900 }}>
+      {fullscreenBlocked && !cameraBlocked && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen mode required"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 49,
+            backgroundColor: "rgba(15, 23, 42, 0.82)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          }}
+        >
+          <div className="card" style={{ maxWidth: 440, textAlign: "center" }}>
+            <h2 style={{ margin: "0 0 0.5rem", color: "#b45309" }}>
+              Fullscreen Mode Required
+            </h2>
+            <p style={{ margin: "0 0 1.25rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+              You exited fullscreen mode. The server timer is still running. Please
+              re-enter fullscreen mode to continue your assessment.
+            </p>
+            <button
+              type="button"
+              onClick={() => void enterFullscreen()}
+              className="btn btn-primary"
+              style={{ width: "100%" }}
+            >
+              Enter Fullscreen Mode
+            </button>
+          </div>
+        </div>
+      )}
       {cameraBlocked && (
         <div
           role="dialog"
@@ -374,7 +431,7 @@ export default function AssessmentPage() {
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onPaste={handlePaste}
-            disabled={!sessionReady || expired || submitting || cameraBlocked}
+            disabled={!sessionReady || expired || submitting || cameraBlocked || fullscreenBlocked}
             placeholder="// Write your solution here..."
             rows={16}
             style={{

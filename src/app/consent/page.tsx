@@ -16,14 +16,21 @@ export default function ConsentPage() {
   const router = useRouter();
   const [agreed, setAgreed] = useState(false);
   const [cameraState, setCameraState] = useState<"idle" | "ready" | "denied">("idle");
+  const [micState, setMicState] = useState<"idle" | "ready" | "denied">("idle");
+  const [fullscreenState, setFullscreenState] = useState<"idle" | "ready">("idle");
   const [faceState, setFaceState] = useState<FaceSetupState>("idle");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
 
   const stopPreview = () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null;
@@ -35,7 +42,19 @@ export default function ConsentPage() {
     if (!raw) {
       router.replace("/");
     }
+
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement) {
+        setFullscreenState("ready");
+      }
+    };
+    if (document.fullscreenElement) {
+      setFullscreenState("ready");
+    }
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+
     return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
       stopPreview();
     };
   }, [router]);
@@ -88,15 +107,55 @@ export default function ConsentPage() {
     }
   };
 
-  const handleContinue = () => {
-    if (!agreed || cameraState !== "ready") return;
+  const handleEnableMic = async () => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      setMicState("denied");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+      setMicState("ready");
+    } catch {
+      setMicState("denied");
+    }
+  };
+
+  const handleEnterFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      setFullscreenState("ready");
+    } catch {
+      // Browser may require a direct user gesture or deny in headless mode
+    }
+  };
+
+  const canStart = agreed && cameraState === "ready" && micState === "ready";
+
+  const handleContinue = async () => {
+    if (!canStart) return;
     stopPreview();
     sessionStorage.setItem("assessment_consent", "true");
+    sessionStorage.setItem("assessment_mic_granted", "true");
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Assessment page will also enforce fullscreen overlay
+    }
     router.push("/assessment");
   };
 
   return (
-    <main className="page-shell-narrow" style={{ maxWidth: 620 }}>
+    <main className="page-shell-narrow" style={{ maxWidth: 640 }}>
       <div className="card">
         <div
           style={{
@@ -116,80 +175,126 @@ export default function ConsentPage() {
           Assessment Monitoring Consent
         </h1>
         <p style={{ color: "var(--text-muted)", lineHeight: 1.6, marginTop: 0 }}>
-          Before starting, please review and acknowledge the proctoring terms for this
-          15-minute assessment:
+          Before starting, grant camera, microphone, and fullscreen access and review the
+          proctoring terms for this 15-minute assessment:
         </p>
         <ul style={{ color: "var(--text-muted)", lineHeight: 1.75, paddingLeft: "1.25rem" }}>
-          <li>Periodic webcam/screen snapshot frames are captured every 30 seconds.</li>
+          <li>Periodic webcam snapshot frames are captured every 30 seconds.</li>
+          <li>Microphone permission is required throughout the assessment.</li>
+          <li>Fullscreen mode is enforced — exiting locks the editor until you return.</li>
           <li>Window focus, tab visibility changes, and clipboard paste sizes are recorded.</li>
-          <li>Your session automatically submits when the 15:00 timer reaches zero.</li>
         </ul>
 
-        <div className="card-subtle" style={{ marginTop: "1.25rem" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-            <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
-              <strong>Webcam Check:</strong>{" "}
-              {cameraState === "idle" && "Required before starting"}
-              {cameraState === "ready" && "Camera ready"}
-              {cameraState === "denied" && "Permission denied — allow camera access in browser settings and retry"}
-            </span>
-            {cameraState !== "ready" ? (
-              <button
-                type="button"
-                onClick={() => void handleEnableCamera()}
-                className="btn btn-secondary"
-                style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "1.25rem" }}>
+          {/* Camera Check */}
+          <div className="card-subtle">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+              <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
+                <strong>1. Camera Access:</strong>{" "}
+                {cameraState === "idle" && "Required before starting"}
+                {cameraState === "ready" && "Camera ready"}
+                {cameraState === "denied" && "Permission denied — allow in browser settings and retry"}
+              </span>
+              {cameraState !== "ready" ? (
+                <button
+                  type="button"
+                  onClick={() => void handleEnableCamera()}
+                  className="btn btn-secondary"
+                  style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+                >
+                  Enable Camera
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void captureReferenceFace()}
+                  className="btn btn-ghost"
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  {faceState === "registered" ? "Re-capture Face" : "Capture Face"}
+                </button>
+              )}
+            </div>
+
+            {cameraState === "ready" && (
+              <p
+                style={{
+                  margin: "0.5rem 0 0",
+                  fontSize: "0.84rem",
+                  fontWeight: 500,
+                  color:
+                    faceState === "registered"
+                      ? "#166534"
+                      : faceState === "no_face" || faceState === "multiple_faces"
+                        ? "#b91c1c"
+                        : "var(--text-muted)",
+                }}
               >
-                Enable Camera
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void captureReferenceFace()}
-                className="btn btn-ghost"
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {faceState === "registered" ? "Re-capture Face" : "Capture Face"}
-              </button>
+                {faceState === "checking" && "Checking face in frame..."}
+                {faceState === "registered" && "Face registered for identity verification."}
+                {faceState === "no_face" && "No face detected — look at the camera and click Capture Face."}
+                {faceState === "multiple_faces" && "Multiple faces detected — ensure only you are visible."}
+                {faceState === "unavailable" && "Face models not loaded (public/models) — continuing with webcam snapshots."}
+              </p>
             )}
+
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              style={{
+                display: cameraState === "ready" ? "block" : "none",
+                width: 240,
+                height: 135,
+                marginTop: "0.85rem",
+                borderRadius: 8,
+                backgroundColor: "#0f172a",
+                border: "1px solid var(--border-strong)",
+              }}
+            />
           </div>
 
-          {cameraState === "ready" && (
-            <p
-              style={{
-                margin: "0.5rem 0 0",
-                fontSize: "0.84rem",
-                fontWeight: 500,
-                color:
-                  faceState === "registered"
-                    ? "#166534"
-                    : faceState === "no_face" || faceState === "multiple_faces"
-                      ? "#b91c1c"
-                      : "var(--text-muted)",
-              }}
-            >
-              {faceState === "checking" && "Checking face in frame..."}
-              {faceState === "registered" && "Face registered for identity verification."}
-              {faceState === "no_face" && "No face detected — look at the camera and click Capture Face."}
-              {faceState === "multiple_faces" && "Multiple faces detected — ensure only you are visible."}
-              {faceState === "unavailable" && "Face models not loaded (public/models) — continuing with webcam snapshots."}
-            </p>
-          )}
+          {/* Microphone Check */}
+          <div className="card-subtle">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+              <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
+                <strong>2. Microphone Access:</strong>{" "}
+                {micState === "idle" && "Required before starting"}
+                {micState === "ready" && "Microphone ready"}
+                {micState === "denied" && "Permission denied — allow in browser settings and retry"}
+              </span>
+              {micState !== "ready" && (
+                <button
+                  type="button"
+                  onClick={() => void handleEnableMic()}
+                  className="btn btn-secondary"
+                  style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+                >
+                  Enable Microphone
+                </button>
+              )}
+            </div>
+          </div>
 
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            style={{
-              display: cameraState === "ready" ? "block" : "none",
-              width: 240,
-              height: 135,
-              marginTop: "0.85rem",
-              borderRadius: 8,
-              backgroundColor: "#0f172a",
-              border: "1px solid var(--border-strong)",
-            }}
-          />
+          {/* Fullscreen Check */}
+          <div className="card-subtle">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+              <span style={{ fontSize: "0.92rem", color: "var(--text)" }}>
+                <strong>3. Fullscreen Mode:</strong>{" "}
+                {fullscreenState === "ready" ? "Fullscreen active" : "Will enter fullscreen on start"}
+              </span>
+              {fullscreenState !== "ready" && (
+                <button
+                  type="button"
+                  onClick={() => void handleEnterFullscreen()}
+                  className="btn btn-secondary"
+                  style={{ padding: "0.45rem 0.9rem", fontSize: "0.85rem", whiteSpace: "nowrap" }}
+                >
+                  Enter Fullscreen
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <label
@@ -209,13 +314,15 @@ export default function ConsentPage() {
             onChange={(e) => setAgreed(e.target.checked)}
             style={{ marginTop: "0.2rem", width: 16, height: 16, accentColor: "var(--primary)" }}
           />
-          <span>I acknowledge and consent to webcam and screen monitoring during this assessment.</span>
+          <span>
+            I acknowledge and consent to camera, microphone, and fullscreen monitoring during this assessment.
+          </span>
         </label>
 
         <button
           type="button"
-          disabled={!agreed || cameraState !== "ready"}
-          onClick={handleContinue}
+          disabled={!canStart}
+          onClick={() => void handleContinue()}
           className="btn btn-primary"
           style={{ width: "100%" }}
         >

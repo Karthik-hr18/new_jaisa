@@ -16,11 +16,17 @@ test("candidate flow -> blur -> submit -> reviewer detail shows code and blur ev
   await expect(page).toHaveURL(/\/consent/);
   await page.getByRole("button", { name: "Enable Camera" }).click();
   await expect(page.getByText("Camera ready")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Enable Microphone" }).click();
+  await expect(page.getByText("Microphone ready")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Start Assessment" }).click();
 
   // 3. Assessment page
   await expect(page).toHaveURL(/\/assessment/);
+  const fullscreenBtn = page.getByRole("button", { name: "Enter Fullscreen Mode" });
+  if (await fullscreenBtn.isVisible().catch(() => false)) {
+    await fullscreenBtn.click();
+  }
   const editor = page.getByLabel("Code editor");
   await expect(editor).toBeEnabled({ timeout: 20_000 });
   await editor.fill(submittedCode);
