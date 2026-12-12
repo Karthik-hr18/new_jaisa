@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
@@ -288,11 +289,15 @@ export default function ReviewerSessionDetailPage({
                     )}
                     {snapshotUrl && (
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <img
+                        <Image
                           src={snapshotUrl}
                           alt="Snapshot preview"
+                          width={85}
+                          height={48}
+                          unoptimized
                           style={{
                             height: 48,
+                            width: "auto",
                             borderRadius: 4,
                             border: "1px solid #d1d5db",
                           }}
