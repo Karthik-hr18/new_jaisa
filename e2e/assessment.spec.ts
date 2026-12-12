@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+
+test("candidate flow -> blur -> submit -> reviewer detail shows code and blur event", async ({
+  page,
+}) => {
+  const uniqueEmail = `e2e-${Date.now()}@example.com`;
+  const submittedCode = "function twoSum(nums, target) { return [0, 1]; }";
+
+  // 1. Start page
+  await page.goto("/");
+  await page.getByPlaceholder("Jane Doe").fill("E2E Candidate");
+  await page.getByPlaceholder("jane@example.com").fill(uniqueEmail);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // 2. Consent page
+  await expect(page).toHaveURL(/\/consent/);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Start Assessment" }).click();
+
+  // 3. Assessment page
+  await expect(page).toHaveURL(/\/assessment/);
+  const editor = page.getByLabel("Code editor");
+  await expect(editor).toBeEnabled();
+  await editor.fill(submittedCode);
+
+  // 4. Simulate blur event
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
+
+  // 5. Submit
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page).toHaveURL(/\/submitted/);
+  await expect(page.getByText("submitted")).toBeVisible();
+
+  // 6. Open reviewer roster & detail
+  await page.goto("/reviewer/sessions");
+  const row = page.locator("tr", { hasText: uniqueEmail });
+  await expect(row).toBeVisible();
+  await row.getByRole("link", { name: "View" }).click();
+
+  // 7. Assert code and blur event appear
+  await expect(page).toHaveURL(/\/reviewer\/sessions\/.+/);
+  await expect(page.locator("pre code")).toContainText("twoSum");
+  await expect(page.getByText("integrity_blur")).toBeVisible();
+});
